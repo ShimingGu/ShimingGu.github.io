@@ -569,6 +569,13 @@ main {
 
 /* ---------- about / info list ---------- */
 
+.info-portrait {
+  width: 100%;
+  border-radius: 12px;
+  margin-bottom: 1.25rem;
+  display: block;
+}
+
 .info-list {
   display: grid;
   gap: 0.7rem;

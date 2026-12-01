@@ -82,6 +82,11 @@ const hasAffiliation = profile.affiliation[lang] !== '';
         </div>
       </div>
       <div class="card" id="contact">
+        {
+          profile.portrait && (
+            <img class="info-portrait" src={profile.portrait} alt={t('home.portraitAlt')} />
+          )
+        }
         <dl class="info-list">
           {
             hasRole && (

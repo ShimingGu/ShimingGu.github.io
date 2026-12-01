@@ -49,4 +49,7 @@ export const profile = {
 
   // CV 文件：把 PDF 放到 public/cv.pdf 后，把这里改为 '/cv.pdf'
   cv: '',
+
+  // 肖像照（信息卡顶部）；留空则不显示
+  portrait: '/portrait.jpg',
 };

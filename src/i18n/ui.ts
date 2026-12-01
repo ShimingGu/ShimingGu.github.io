@@ -61,7 +61,7 @@ export const ui = {
     'widgets.add': 'Add a new widget',
     'widgets.salon': 'T. D. Lee Astronomical Jamboree',
     'widgets.salonDesc':
-      'Academic salon calendar: second Friday of each month — sign up for what you will talk about, for how long, and what you want to eat.',
+      'Academic salon calendar: third Friday of each month — sign up for what you will talk about, for how long, and what you want to eat.',
     'widgets.addDesc': 'New widgets will appear here. Drop a component into src/components/widgets/ and register it in src/data/widgets.ts.',
     'widgets.visitor': 'Who dropped by',
     'widgets.visitorDesc': 'Every visit to this page, plotted on a spinning Earth.',
@@ -129,7 +129,7 @@ export const ui = {
     'widgets.title': '小工具',
     'widgets.add': '添加新的小工具',
     'widgets.salon': '李所天文·疯狂星期五',
-    'widgets.salonDesc': '学术沙龙日历：每月第二个星期五——登记你讲什么、讲多久、想吃什么。',
+    'widgets.salonDesc': '学术沙龙日历：每月第三个星期五——登记你讲什么、讲多久、想吃什么。',
     'widgets.addDesc': '新的小组件将展示在这里。把组件放入 src/components/widgets/，并在 src/data/widgets.ts 中注册即可。',
     'widgets.visitor': '谁来过',
     'widgets.visitorDesc': '每一次到访，都落在这颗转动的地球上。',

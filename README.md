@@ -71,7 +71,7 @@ npm run preview
 
 入口在小工具页底部的卡片（不在主导航），独立页面、独立暖纸配色：`/zh/salon/`、`/en/salon/`。
 
-- **日历**：每月第二个星期五；年份范围改 `src/data/salon.ts` 的 `SALON_YEARS`。
+- **日历**：每月第三个星期五；年份范围改 `src/data/salon.ts` 的 `SALON_YEARS`。
 - **即时报名**：直播数据在 Cloudflare Worker + KV（`workers/salon-api/`，
   线上 `https://salon-api.shiminggu.workers.dev`）。报名 POST 即上看板，
   规则校验在服务端（复用 `src/lib/salon.ts`），identifier 只以 SHA-256 哈希存储。

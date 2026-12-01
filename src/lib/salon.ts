@@ -21,10 +21,10 @@ export async function hashId(id: string): Promise<string> {
     .join('');
 }
 
-export function secondFriday(year: number, month1: number): Date {
+export function thirdFriday(year: number, month1: number): Date {
   const first = new Date(year, month1 - 1, 1);
   const offset = (5 - first.getDay() + 7) % 7;
-  return new Date(year, month1 - 1, 1 + offset + 7);
+  return new Date(year, month1 - 1, 1 + offset + 14);
 }
 
 export function monthKey(year: number, month1: number): string {

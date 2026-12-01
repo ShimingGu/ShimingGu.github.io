@@ -53,7 +53,7 @@ for (const year of SALON_YEARS) {
 </SalonBase>
 
 <script>
-  import { secondFriday, monthKey } from '../../../lib/salon';
+  import { thirdFriday, monthKey } from '../../../lib/salon';
   import { salonUi } from '../../../i18n/salon';
 
   const { stats, years, api } = JSON.parse(document.getElementById('salon-cal-data')!.textContent!);
@@ -81,7 +81,7 @@ for (const year of SALON_YEARS) {
     grid.replaceChildren();
     for (let m = 1; m <= 12; m++) {
       const key = monthKey(year, m);
-      const date = secondFriday(year, m);
+      const date = thirdFriday(year, m);
       const { n, total } = stats[key] ?? { n: 0, total: 0 };
       const isPast = date < new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const isCurrent = year === now.getFullYear() && m === now.getMonth() + 1;

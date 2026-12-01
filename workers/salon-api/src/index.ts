@@ -68,13 +68,25 @@ async function loadEntries(env: Env, month: string): Promise<StoredEntry[]> {
   return raw ? (JSON.parse(raw) as StoredEntry[]) : [];
 }
 
-async function translateOnce(env: Env, text: string, from: 'zh' | 'en', to: 'zh' | 'en'): Promise<string> {
+async function translateOnce(
+  env: Env,
+  text: string,
+  from: 'zh' | 'en',
+  to: 'zh' | 'en',
+  kind: 'talk' | 'food' | 'generic' = 'generic',
+): Promise<string> {
   const fromName = from === 'zh' ? 'Chinese' : 'English';
   const toName = to === 'zh' ? 'Chinese' : 'English';
+  const domain =
+    kind === 'talk'
+      ? ' The text is the title of an astronomy seminar talk: use standard astrophysics terminology, keep it concise and title-like, and do not add explanations. If the source is classical Chinese poetry, render its meaning in fluent English, keeping place and person names in standard pinyin or conventional English.'
+      : kind === 'food'
+        ? ' The text is a food or dish request for a group lunch order: render dish and restaurant names as natural English menu items, keep them short and recognizable, and use official English brand names for chain restaurants (e.g. 萨莉亚 = Saizeriya, 必胜客 = Pizza Hut, 达美乐 = Domino\'s).'
+        : '';
   const messages = [
     {
       role: 'system',
-      content: `You translate sign-up board entries from ${fromName} to ${toName}. If the source is classical Chinese poetry, render its meaning in fluent English, keeping place and person names in standard pinyin or conventional English. If the source is a list of items, translate every item exactly once, separated by commas; never repeat items or phrases. Translate fragments as fragments; do not add words. Output only the translation.`,
+      content: `You translate sign-up board entries from ${fromName} to ${toName}.${domain} If the source is a list of items, translate every item exactly once, separated by commas; never repeat items or phrases. Translate fragments as fragments; do not add words. Output only the translation.`,
     },
     { role: 'user', content: text },
   ];
@@ -111,8 +123,14 @@ async function translateOnce(env: Env, text: string, from: 'zh' | 'en', to: 'zh'
   return '';
 }
 
-async function translate(env: Env, text: string, from: 'zh' | 'en', to: 'zh' | 'en'): Promise<string> {
-  if (text.length <= CHUNK_CHARS) return translateOnce(env, text, from, to);
+async function translate(
+  env: Env,
+  text: string,
+  from: 'zh' | 'en',
+  to: 'zh' | 'en',
+  kind: 'talk' | 'food' | 'generic' = 'generic',
+): Promise<string> {
+  if (text.length <= CHUNK_CHARS) return translateOnce(env, text, from, to, kind);
   const items = text.split(/(?<=[、，,;；])/);
   const chunks: string[] = [];
   let cur = '';
@@ -127,7 +145,7 @@ async function translate(env: Env, text: string, from: 'zh' | 'en', to: 'zh' | '
   if (cur) chunks.push(cur);
   const parts: string[] = [];
   for (const c of chunks.slice(0, 8)) {
-    parts.push(await translateOnce(env, c, from, to));
+    parts.push(await translateOnce(env, c, from, to, kind));
   }
   let out = parts.filter(Boolean).join(' ');
   if (chunks.length > 8) out += ' …';
@@ -215,8 +233,8 @@ export default {
           const ruleErr = checkNew(entries, idHash, minutes, id);
           if (ruleErr) return json(env, origin, { error: ruleErr }, 409);
           const [talkOther, foodOther] = await Promise.all([
-            translate(env, talk, detectLang(talk), otherLang(detectLang(talk))),
-            translate(env, food, detectLang(food), otherLang(detectLang(food))),
+            translate(env, talk, detectLang(talk), otherLang(detectLang(talk)), 'talk'),
+            translate(env, food, detectLang(food), otherLang(detectLang(food)), 'food'),
           ]);
           const talkLang = detectLang(talk);
           const foodLang = detectLang(food);
@@ -250,10 +268,10 @@ export default {
         const foodLang = detectLang(nextFood);
         const [talkOther, foodOther] = await Promise.all([
           talkChanged
-            ? translate(env, nextTalk, talkLang, otherLang(talkLang))
+            ? translate(env, nextTalk, talkLang, otherLang(talkLang), 'talk')
             : Promise.resolve(current.talk[otherLang(talkLang)]),
           foodChanged
-            ? translate(env, nextFood, foodLang, otherLang(foodLang))
+            ? translate(env, nextFood, foodLang, otherLang(foodLang), 'food')
             : Promise.resolve(current.food[otherLang(foodLang)]),
         ]);
         const entry: StoredEntry = {
@@ -277,8 +295,19 @@ export default {
       if (!env.ADMIN_KEY || request.headers.get('X-Admin-Key') !== env.ADMIN_KEY) {
         return json(env, origin, { error: 'errAdmin' }, 403);
       }
-      const body = (await request.json()) as { text: string; from: 'zh' | 'en'; to: 'zh' | 'en' };
-      const translation = await translate(env, String(body.text ?? ''), body.from, body.to);
+      const body = (await request.json()) as {
+        text: string;
+        from: 'zh' | 'en';
+        to: 'zh' | 'en';
+        kind?: 'talk' | 'food' | 'generic';
+      };
+      const translation = await translate(
+        env,
+        String(body.text ?? ''),
+        body.from,
+        body.to,
+        body.kind ?? 'generic',
+      );
       return json(env, origin, { translation });
     }
 

@@ -201,7 +201,7 @@ const hasAffiliation = profile.affiliation[lang] !== '';
           <img src="/art/ac-logo.png" alt="ac." />
         </a>
       </div>
-      <a class="tile tile-photo" href={photographyUrl}>
+      <a class="tile tile-photo" id="tile-photo" href={photographyUrl}>
         <p class="tile-eyebrow">{t('nav.photography')}</p>
         <h3>{t('home.explore.photography')}</h3>
         <p class="tile-sub">{t('home.explore.photographyDesc')}</p>
@@ -271,5 +271,19 @@ const hasAffiliation = profile.affiliation[lang] !== '';
   if (tboCredit) {
     tboCredit.href = tboPick.url;
     tboCredit.title = `Orbit: Three Body Orbits ${new URL(tboPick.url).pathname}`;
+  }
+
+  const photoPicks = [
+    '/photos/banff-stars.jpg',
+    '/photos/2023-vancovuer-dsc-9813.jpg',
+    '/photos/2026-hexi-dsc-0648.jpg',
+    '/photos/magareich-times-square.jpg',
+    '/photos/2024-swiss-dsc-2793.jpg',
+    '/photos/banff-valley-view.jpg',
+  ];
+  const photoPick = photoPicks[Math.floor(Math.random() * photoPicks.length)];
+  const pTile = document.getElementById('tile-photo');
+  if (pTile) {
+    pTile.style.backgroundImage = `url('${photoPick}')`;
   }
 </script>

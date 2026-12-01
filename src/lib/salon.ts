@@ -5,6 +5,15 @@ export const ADMIN_ID = 'JiovanniPietroG';
 export const isAdminId = (id: string): boolean =>
   id.trim().toLowerCase() === ADMIN_ID.toLowerCase();
 
+// 按文本内容判定实际语言，避免"中文模式填英文"导致翻译方向反了
+export function detectLang(text: string): 'zh' | 'en' {
+  const cjk = (text.match(/[\u3400-\u4dbf\u4e00-\u9fff]/g) || []).length;
+  const latin = (text.match(/[A-Za-z]/g) || []).length;
+  return cjk > latin ? 'zh' : 'en';
+}
+
+export const otherLang = (l: 'zh' | 'en'): 'zh' | 'en' => (l === 'zh' ? 'en' : 'zh');
+
 // 客户端只拿哈希后的 identifier，避免修改凭证泄露进页面源码
 export interface ClientEntry {
   idHash: string;

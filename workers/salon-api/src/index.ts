@@ -1,4 +1,4 @@
-import { checkFields, checkNew, checkEdit, hashId, totalMinutes } from '../../../src/lib/salon';
+import { checkFields, checkNew, checkEdit, hashId, totalMinutes, detectLang, otherLang } from '../../../src/lib/salon';
 import { mergeVisitors, type VisitorPoint } from '../../../src/lib/visitors';
 
 interface StoredEntry {
@@ -215,15 +215,17 @@ export default {
           const ruleErr = checkNew(entries, idHash, minutes, id);
           if (ruleErr) return json(env, origin, { error: ruleErr }, 409);
           const [talkOther, foodOther] = await Promise.all([
-            translate(env, talk, lang, other),
-            translate(env, food, lang, other),
+            translate(env, talk, detectLang(talk), otherLang(detectLang(talk))),
+            translate(env, food, detectLang(food), otherLang(detectLang(food))),
           ]);
+          const talkLang = detectLang(talk);
+          const foodLang = detectLang(food);
           const entry: StoredEntry = {
             idHash,
             who: who.trim(),
             minutes,
-            talk: { [lang]: talk.trim(), [other]: talkOther } as StoredEntry['talk'],
-            food: { [lang]: food.trim(), [other]: foodOther } as StoredEntry['food'],
+            talk: { [talkLang]: talk.trim(), [otherLang(talkLang)]: talkOther } as StoredEntry['talk'],
+            food: { [foodLang]: food.trim(), [otherLang(foodLang)]: foodOther } as StoredEntry['food'],
             createdAt: new Date().toISOString(),
           };
           entries.push(entry);
@@ -242,18 +244,28 @@ export default {
         if (fieldErr) return json(env, origin, { error: fieldErr }, 400);
         const ruleErr = checkEdit(entries, idHash, nextMinutes, id);
         if (ruleErr) return json(env, origin, { error: ruleErr }, 409);
-        const talkChanged = nextTalk.trim() !== current.talk[lang];
-        const foodChanged = nextFood.trim() !== current.food[lang];
+        const talkChanged = nextTalk.trim() !== current.talk[lang] && nextTalk.trim() !== current.talk[other];
+        const foodChanged = nextFood.trim() !== current.food[lang] && nextFood.trim() !== current.food[other];
+        const talkLang = detectLang(nextTalk);
+        const foodLang = detectLang(nextFood);
         const [talkOther, foodOther] = await Promise.all([
-          talkChanged ? translate(env, nextTalk, lang, other) : Promise.resolve(current.talk[other]),
-          foodChanged ? translate(env, nextFood, lang, other) : Promise.resolve(current.food[other]),
+          talkChanged
+            ? translate(env, nextTalk, talkLang, otherLang(talkLang))
+            : Promise.resolve(current.talk[otherLang(talkLang)]),
+          foodChanged
+            ? translate(env, nextFood, foodLang, otherLang(foodLang))
+            : Promise.resolve(current.food[otherLang(foodLang)]),
         ]);
         const entry: StoredEntry = {
           ...current,
           who: nextWho.trim(),
           minutes: nextMinutes,
-          talk: { ...current.talk, [lang]: nextTalk.trim(), [other]: talkOther },
-          food: { ...current.food, [lang]: nextFood.trim(), [other]: foodOther },
+          talk: talkChanged
+            ? ({ [talkLang]: nextTalk.trim(), [otherLang(talkLang)]: talkOther } as StoredEntry['talk'])
+            : current.talk,
+          food: foodChanged
+            ? ({ [foodLang]: nextFood.trim(), [otherLang(foodLang)]: foodOther } as StoredEntry['food'])
+            : current.food,
         };
         entries[idx] = entry;
         await env.SALON_KV.put(`m:${month}`, JSON.stringify(entries));

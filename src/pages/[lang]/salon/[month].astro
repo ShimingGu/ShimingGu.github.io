@@ -126,6 +126,7 @@ const other = otherLang(lang);
             </div>
           </div>
           <p class="edit-hint" id="edit-hint" hidden>{t.editHint}</p>
+          <p class="edit-hint">{t.langAuto}</p>
           <div class="field">
             <label for="sf-id">{t.idLabel}</label>
             <input id="sf-id" maxlength="24" autocomplete="off" />
@@ -178,7 +179,15 @@ const other = otherLang(lang);
 </SalonBase>
 
 <script>
-  import { checkFields, checkNew, exportText, totalMinutes, isAdminId } from '../../../lib/salon';
+  import {
+    checkFields,
+    checkNew,
+    exportText,
+    totalMinutes,
+    isAdminId,
+    detectLang,
+    otherLang as langOther,
+  } from '../../../lib/salon';
   import { salonUi } from '../../../i18n/salon';
 
   const { month, entries: snapshot, organizerEmail, api } = JSON.parse(
@@ -422,8 +431,8 @@ const other = otherLang(lang);
         id,
         who: who || '(edit)',
         minutes: minutes ?? 20,
-        talk: { zh: ilang === 'zh' ? talk : '', en: ilang === 'en' ? talk : '' },
-        food: { zh: ilang === 'zh' ? food : '', en: ilang === 'en' ? food : '' },
+        talk: { [detectLang(talk)]: talk, [langOther(detectLang(talk))]: '' },
+        food: { [detectLang(food)]: food, [langOther(detectLang(food))]: '' },
       };
       offlineExport(entry);
     } finally {

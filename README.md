@@ -89,6 +89,8 @@ npm run preview
   密钥存 Worker secret（`wrangler secret put ADMIN_KEY`，在 `workers/salon-api/` 下运行），
   不入仓库；需要时经 wrangler 重置。
 - **双语**：登记时选一种语言填写 talk/food，另一种由 Worker 即时翻译；显示时自动回退。
+  实际语言按文本内容自动判定（CJK/拉丁字母计数），"中文模式填英文"不会再把翻译方向搞反；
+  语言按钮选错也没关系。
 - 填 `organizerEmail` 后离线回退表单出现"邮件发给组织者"按钮。
 - **Metro 主题（隐藏）**：暖纸为默认皮；Win8 磁贴风保留在
   `src/styles/salon-metro.css`，无界面入口，仅 `?metro=1` 可激活（暗门）。

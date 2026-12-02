@@ -147,7 +147,7 @@ async function translateOnce(
       env.TRANSLATE_MODEL,
       { max_tokens: 2048, temperature: 0.2, chat_template_kwargs: { enable_thinking: false } },
     ],
-    ['@cf/openai/gpt-oss-120b', { max_tokens: 2048, reasoning_effort: 'low' }],
+    ['@cf/zai-org/glm-4.7-flash', { max_tokens: 2048, chat_template_kwargs: { enable_thinking: false } }],
   ];
   for (const [model, extra] of attempts) {
     try {

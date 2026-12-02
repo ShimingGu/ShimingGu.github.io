@@ -83,8 +83,9 @@ npm run preview
   管理员作弊码 `JiovanniPietroG` 豁免分钟下限与门控，且 0 分钟仍保留讲者身份与讲题（不丢信息）。
 - **双语来源标注**：talk/food 各有中英两个输入框；两栏都人工填写则不自动翻译；
   只填一侧时另一侧 AI 翻译并标 `auto-translation`/自动翻译（存储 talkBy/foodBy provenance）。
-- **即时翻译**：Worker 调 Workers AI（主 `@cf/openai/gpt-oss-20b`，
-  兜底 `@cf/qwen/qwen3.8-27b` → `m2m100-1.2b`），免费额度内；失败留空槽不挡报名。
+- **即时翻译**：Worker 调 Workers AI（主 `@cf/qwen/qwen3.8-27b` 关思考，
+  兜底 `@cf/zai-org/glm-4.7-flash` → `m2m100-1.2b`），免费额度内；失败留空槽不挡报名。
+  注意：deepseek-v4.1-flash 等属付费计划模型，Free plan 不可用；目录弃用变动快。
 - **离线回退**：Worker 不可达时页面降级为仓库快照 + 导出报名文本流程
   （`src/data/salon.ts` 的 `salon` 即离线快照）。
 - **网络注意**：workers.dev 在大陆直连被 SNI 阻断；Chrome/Edge 等支持 ECH 的浏览器

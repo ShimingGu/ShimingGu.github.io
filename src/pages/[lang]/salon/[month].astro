@@ -324,7 +324,7 @@ const other = otherLang(lang);
     const sec = $('tally-section');
     const list = $('tally-list');
     try {
-      const r = await fetch(`${api}/salon/${month}/tally`, { signal: AbortSignal.timeout(30000) });
+      const r = await fetch(`${api}/salon/${month}/tally?lang=${lang}`, { signal: AbortSignal.timeout(30000) });
       if (!r.ok) throw new Error('bad status');
       const j = await r.json();
       if (!j.options || !j.options.length) {
@@ -333,15 +333,21 @@ const other = otherLang(lang);
       }
       list.replaceChildren();
       list.className = 'tally-row' + (j.options.length >= 3 ? ' cols-3' : '');
-      j.options.forEach((name, k) => {
+      j.options.forEach((o, k) => {
         const card = document.createElement('div');
         card.className = 'tally-card';
         const rank = document.createElement('span');
         rank.className = 'tally-rank';
         rank.textContent = String(k + 1);
         const label = document.createElement('span');
-        label.textContent = name;
+        label.textContent = o.name;
         card.append(rank, label);
+        if (o.by === 'ai') {
+          const tag = document.createElement('span');
+          tag.className = 'auto-tag';
+          tag.textContent = t.autoTag;
+          card.append(tag);
+        }
         list.append(card);
       });
       sec.hidden = false;

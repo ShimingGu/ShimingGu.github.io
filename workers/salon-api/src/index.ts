@@ -1,4 +1,4 @@
-import { checkFields, checkNew, checkEdit, hashId, totalMinutes, isAdminId, ADMIN_ID } from '../../../src/lib/salon';
+import { checkFields, checkNew, checkEdit, hashId, totalMinutes, isAdminId, ADMIN_ID, detectLang } from '../../../src/lib/salon';
 import { mergeVisitors, type VisitorPoint } from '../../../src/lib/visitors';
 
 interface StoredEntry {
@@ -190,6 +190,135 @@ async function translate(
   return out;
 }
 
+async function computeTally(env: Env, month: string) {
+  const entries = await loadEntries(env, month);
+  const adminHash = await hashId(ADMIN_ID);
+  const counted = entries.filter((e) => e.idHash !== adminHash);
+  const topN = counted.length >= 10 ? 3 : 2;
+
+  // 1) Qwen 拆项 + 正餐分类（失败回退正则切分、全部视为正餐）
+  const foods = counted
+    .map((e, i) => ({ i, text: e.food.zh || e.food.en || '' }))
+    .filter((f) => f.text);
+  let itemized: { i: number; items: { name: string; main: boolean }[] }[] = [];
+  if (foods.length) {
+    try {
+      const r = (await env.AI.run(env.TRANSLATE_MODEL as keyof AiModels, {
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You extract discrete menu items from group-lunch food requests. Input: JSON array of {i, text}. Split compound requests (e.g. 咖啡汉堡) into separate items. Classify each item: main=true for staple/main dishes (正餐), main=false for drinks, desserts and snacks. Output ONLY JSON: [{"i": number, "items": [{"name": short item name, "main": boolean}]}]. Keep every input i.',
+          },
+          { role: 'user', content: JSON.stringify(foods) },
+        ],
+        max_tokens: 2048,
+        temperature: 0,
+        chat_template_kwargs: { enable_thinking: false },
+      })) as { response?: string; choices?: { message?: { content?: string } }[] };
+      const out = (r.response ?? r.choices?.[0]?.message?.content ?? '').trim();
+      const parsed = JSON.parse(
+        out.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''),
+      ) as typeof itemized;
+      if (Array.isArray(parsed)) itemized = parsed;
+    } catch {
+      // fallback below
+    }
+  }
+  const splitRe = /[、，,;；/]|或者|\bor\b/i;
+  const perEntry = counted.map((e, i) => {
+    const found = itemized.find((x) => x.i === i);
+    const items =
+      found && Array.isArray(found.items) && found.items.length
+        ? found.items
+        : (e.food.zh || e.food.en || '')
+            .split(splitRe)
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .map((name) => ({ name, main: true }));
+    return { e, items };
+  });
+
+  // 2) 单项票 = clamp(B/n, B/5, B/2)；总和可超/欠 B
+  const votes = new Map<string, number>();
+  const mainOf = new Map<string, boolean>();
+  for (const { e, items } of perEntry) {
+    if (!items.length) continue;
+    const isAud = e.audience ?? (e.minutes === 0 && !e.talk.zh && !e.talk.en);
+    const B = isAud ? 5 : 50;
+    const share = Math.min(B / 2, Math.max(B / 5, B / items.length));
+    for (const it of items) {
+      votes.set(it.name, (votes.get(it.name) ?? 0) + share);
+      mainOf.set(it.name, (mainOf.get(it.name) ?? false) || !!it.main);
+    }
+  }
+
+  // 3) 同义/跨语言聚类后只排正餐
+  const raw = [...votes.keys()];
+  let groups: { name: string; members: string[] }[] = raw.map((r) => ({ name: r, members: [r] }));
+  if (raw.length > 1) {
+    try {
+      const r = (await env.AI.run(env.TRANSLATE_MODEL as keyof AiModels, {
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You normalize menu options for a group lunch vote. Given a JSON array of raw option strings (Chinese and/or English), group strings that refer to the same dish or restaurant into clusters. Output ONLY JSON: [{"name": canonical short name (prefer Chinese if any member is Chinese, else English), "members": [raw strings]}]. Every input string must appear in exactly one cluster. Do not merge distinct dishes.',
+          },
+          { role: 'user', content: JSON.stringify(raw) },
+        ],
+        max_tokens: 2048,
+        temperature: 0,
+        chat_template_kwargs: { enable_thinking: false },
+      })) as { response?: string; choices?: { message?: { content?: string } }[] };
+      const out = (r.response ?? r.choices?.[0]?.message?.content ?? '').trim();
+      const parsed = JSON.parse(
+        out.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''),
+      ) as { name: string; members: string[] }[];
+      const seen = new Set<string>();
+      const valid =
+        Array.isArray(parsed) &&
+        parsed.every(
+          (g) =>
+            Array.isArray(g.members) &&
+            g.members.every((m) => votes.has(m) && !seen.has(m) && (seen.add(m), true)),
+        );
+      if (valid && seen.size === raw.length) groups = parsed;
+    } catch {
+      // exact-match groups
+    }
+  }
+  const scored = groups
+    .map((g) => ({
+      name: g.name,
+      main: g.members.some((m) => mainOf.get(m)),
+      score: g.members.reduce((s, m) => s + (votes.get(m) ?? 0), 0),
+    }))
+    .filter((g) => g.main)
+    .sort((a, b) => b.score - a.score);
+
+  // 4) 榜名双语：非浏览语言侧 AI 翻译并标注
+  const options = [];
+  for (const t of scored.slice(0, topN)) {
+    if (detectLang(t.name) === 'zh') {
+      options.push({
+        nameZh: t.name,
+        nameEn: await translate(env, t.name, 'zh', 'en', 'food'),
+        byZh: 'human',
+        byEn: 'ai',
+      });
+    } else {
+      options.push({
+        nameEn: t.name,
+        nameZh: await translate(env, t.name, 'en', 'zh', 'food'),
+        byEn: 'human',
+        byZh: 'ai',
+      });
+    }
+  }
+  return { options, headcount: counted.length, topN };
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -241,118 +370,25 @@ export default {
 
       if (parts[2] === 'tally' && request.method === 'GET') {
         try {
-          const entries = await loadEntries(env, month);
-          const adminHash = await hashId(ADMIN_ID);
-          const counted = entries.filter((e) => e.idHash !== adminHash);
-          const topN = counted.length >= 10 ? 3 : 2;
-
-          // 1) Qwen 拆项 + 正餐分类（失败回退正则切分、全部视为正餐）
-          const foods = counted
-            .map((e, i) => ({ i, text: e.food.zh || e.food.en || '' }))
-            .filter((f) => f.text);
-          let itemized: { i: number; items: { name: string; main: boolean }[] }[] = [];
-          if (foods.length) {
-            try {
-              const r = (await env.AI.run(env.TRANSLATE_MODEL as keyof AiModels, {
-                messages: [
-                  {
-                    role: 'system',
-                    content:
-                      'You extract discrete menu items from group-lunch food requests. Input: JSON array of {i, text}. Split compound requests (e.g. 咖啡汉堡) into separate items. Classify each item: main=true for staple/main dishes (正餐), main=false for drinks, desserts and snacks. Output ONLY JSON: [{"i": number, "items": [{"name": short item name, "main": boolean}]}]. Keep every input i.',
-                  },
-                  { role: 'user', content: JSON.stringify(foods) },
-                ],
-                max_tokens: 2048,
-                temperature: 0,
-                chat_template_kwargs: { enable_thinking: false },
-              })) as { response?: string; choices?: { message?: { content?: string } }[] };
-              const out = (r.response ?? r.choices?.[0]?.message?.content ?? '').trim();
-              const parsed = JSON.parse(
-                out.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''),
-              ) as typeof itemized;
-              if (Array.isArray(parsed)) itemized = parsed;
-            } catch {
-              // fallback below
-            }
-          }
-          const splitRe = /[、，,;；/]|或者|\bor\b/i;
-          const perEntry = counted.map((e, i) => {
-            const found = itemized.find((x) => x.i === i);
-            const items =
-              found && Array.isArray(found.items) && found.items.length
-                ? found.items
-                : (e.food.zh || e.food.en || '')
-                    .split(splitRe)
-                    .map((s) => s.trim())
-                    .filter(Boolean)
-                    .map((name) => ({ name, main: true }));
-            return { e, items };
+          const lang = url.searchParams.get('lang') === 'en' ? 'en' : 'zh';
+          const dirty = await env.SALON_KV.get(`tallyDirty:${month}`);
+          let cached = dirty ? null : ((await env.SALON_KV.get(`tally:${month}`, 'json')) as null | {
+            options: { nameZh: string; nameEn: string; byZh: string; byEn: string }[];
+            headcount: number;
+            topN: number;
           });
-
-          // 2) 单项票 = clamp(B/n, B/5, B/2)；总和可超/欠 B，B 只定义基数与上下限
-          const votes = new Map<string, number>();
-          const mainOf = new Map<string, boolean>();
-          for (const { e, items } of perEntry) {
-            if (!items.length) continue;
-            const isAud = e.audience ?? (e.minutes === 0 && !e.talk.zh && !e.talk.en);
-            const B = isAud ? 5 : 50;
-            const share = Math.min(B / 2, Math.max(B / 5, B / items.length));
-            for (const it of items) {
-              votes.set(it.name, (votes.get(it.name) ?? 0) + share);
-              mainOf.set(it.name, (mainOf.get(it.name) ?? false) || !!it.main);
-            }
+          if (!cached) {
+            cached = await computeTally(env, month);
+            await env.SALON_KV.put(`tally:${month}`, JSON.stringify(cached));
+            await env.SALON_KV.delete(`tallyDirty:${month}`);
           }
-
-          // 3) 同义/跨语言聚类后只排正餐
-          const raw = [...votes.keys()];
-          let groups: { name: string; members: string[] }[] = raw.map((r) => ({
-            name: r,
-            members: [r],
-          }));
-          if (raw.length > 1) {
-            try {
-              const r = (await env.AI.run(env.TRANSLATE_MODEL as keyof AiModels, {
-                messages: [
-                  {
-                    role: 'system',
-                    content:
-                      'You normalize menu options for a group lunch vote. Given a JSON array of raw option strings (Chinese and/or English), group strings that refer to the same dish or restaurant into clusters. Output ONLY JSON: [{"name": canonical short name (prefer Chinese if any member is Chinese, else English), "members": [raw strings]}]. Every input string must appear in exactly one cluster. Do not merge distinct dishes.',
-                  },
-                  { role: 'user', content: JSON.stringify(raw) },
-                ],
-                max_tokens: 2048,
-                temperature: 0,
-                chat_template_kwargs: { enable_thinking: false },
-              })) as { response?: string; choices?: { message?: { content?: string } }[] };
-              const out = (r.response ?? r.choices?.[0]?.message?.content ?? '').trim();
-              const parsed = JSON.parse(
-                out.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''),
-              ) as { name: string; members: string[] }[];
-              const seen = new Set<string>();
-              const valid =
-                Array.isArray(parsed) &&
-                parsed.every(
-                  (g) =>
-                    Array.isArray(g.members) &&
-                    g.members.every((m) => votes.has(m) && !seen.has(m) && (seen.add(m), true)),
-                );
-              if (valid && seen.size === raw.length) groups = parsed;
-            } catch {
-              // exact-match groups
-            }
-          }
-          const scored = groups
-            .map((g) => ({
-              name: g.name,
-              main: g.members.some((m) => mainOf.get(m)),
-              score: g.members.reduce((s, m) => s + (votes.get(m) ?? 0), 0),
-            }))
-            .filter((g) => g.main)
-            .sort((a, b) => b.score - a.score);
           return json(env, origin, {
-            options: scored.slice(0, topN).map((s) => s.name),
-            headcount: counted.length,
-            topN,
+            options: cached.options.map((o) => ({
+              name: lang === 'zh' ? o.nameZh : o.nameEn,
+              by: lang === 'zh' ? o.byZh : o.byEn,
+            })),
+            headcount: cached.headcount,
+            topN: cached.topN,
           });
         } catch {
           return json(env, origin, { options: [], headcount: 0, topN: 2 });
@@ -410,6 +446,7 @@ export default {
           };
           entries.push(entry);
           await env.SALON_KV.put(`m:${month}`, JSON.stringify(entries));
+          await env.SALON_KV.put(`tallyDirty:${month}`, '1');
           return json(env, origin, { entry: publicView(entry), total: totalMinutes(entries) }, 201);
         }
 
@@ -465,6 +502,7 @@ export default {
         };
         entries[idx] = entry;
         await env.SALON_KV.put(`m:${month}`, JSON.stringify(entries));
+        await env.SALON_KV.put(`tallyDirty:${month}`, '1');
         return json(env, origin, { entry: publicView(entry), total: totalMinutes(entries) });
       }
     }

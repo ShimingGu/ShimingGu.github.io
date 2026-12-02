@@ -85,7 +85,9 @@ npm run preview
   （咖啡汉堡→咖啡+汉堡）并分类正餐/非正餐；speaker 基数 50、audience 5，
   单项票 = clamp(基数/n, 基数/5, 基数/2)，不回填——项多总和可超基数、项少可欠；
   同义/跨语言聚类后**只排正餐**，列 top2（除 JiovanniPietroG 外人数 <10）/ top3（>=10），
-  不显示分数；横排左中/左中右固定列、窄屏堆叠，位于吃瓜群众组与报名表之间。效果不好可整块拿掉。
+  不显示分数；榜名按浏览语言自动翻译并打 AI 标记；结果缓存于 KV（`tally:month`），
+  登记写入打脏标记、更新后首次查看才重算，平时打开只读缓存；
+  横排左中/左中右列、窄屏堆叠，位于吃瓜群众组与报名表之间。标题"是啊，吃什么 / What about second breakfast?"。效果不好可整块拿掉。
 - **双语来源标注**：talk/food 各有中英两个输入框；两栏都人工填写则不自动翻译；
   只填一侧时另一侧 AI 翻译并标 `auto-translation`/自动翻译（存储 talkBy/foodBy provenance）。
 - **即时翻译**：Worker 调 Workers AI（主 `@cf/qwen/qwen3.8-27b` 关思考，

@@ -21,6 +21,8 @@ export interface ClientEntry {
   minutes: number;
   talk: { zh: string; en: string };
   food: { zh: string; en: string };
+  talkBy?: { zh: 'human' | 'ai'; en: 'human' | 'ai' };
+  foodBy?: { zh: 'human' | 'ai'; en: 'human' | 'ai' };
 }
 
 export async function hashId(id: string): Promise<string> {
@@ -48,7 +50,6 @@ export function checkFields(
   id: string,
   who: string,
   minutes: number,
-  talk: string,
   food: string,
 ): string | null {
   if (!id.trim()) return 'errIdEmpty';
@@ -57,7 +58,6 @@ export function checkFields(
   if (who.trim().length > 40) return 'errWhoLong';
   if (!Number.isInteger(minutes)) return 'errMinutesInt';
   if (minutes < 0) return 'errNegative';
-  if (!talk.trim()) return 'errTalkEmpty';
   if (!food.trim()) return 'errFoodEmpty';
   return null;
 }
@@ -70,9 +70,14 @@ export function checkNew(
 ): string | null {
   if (entries.some((e) => e.idHash === idHash)) return 'errIdDup';
   const admin = isAdminId(plainId);
-  if (!admin && minutes < SALON_RULES.perMin) return 'errPerMin';
   const total = totalMinutes(entries);
-  if (!admin && total === 0 && minutes < SALON_RULES.totalMin) return 'errFirstMin';
+  if (minutes === 0) {
+    // 听众席：演讲总时长 > 20 分钟后才开放（admin 豁免）
+    if (!admin && total <= SALON_RULES.totalMin) return 'errAudienceEarly';
+  } else {
+    if (!admin && minutes < SALON_RULES.perMin) return 'errPerMin';
+    if (!admin && total === 0 && minutes < SALON_RULES.totalMin) return 'errFirstMin';
+  }
   if (total + minutes > SALON_RULES.totalMax) return 'errTotalMax';
   return null;
 }
@@ -86,10 +91,14 @@ export function checkEdit(
   const current = entries.find((e) => e.idHash === idHash);
   if (!current) return 'errIdUnknown';
   const admin = isAdminId(plainId);
-  if (!admin && minutes < SALON_RULES.perMin) return 'errPerMin';
-  const total = totalMinutes(entries) - current.minutes + minutes;
-  if (!admin && total < SALON_RULES.totalMin) return 'errTotalMin';
-  if (total > SALON_RULES.totalMax) return 'errTotalMax';
+  const total = totalMinutes(entries);
+  if (minutes === 0) {
+    if (!admin && total - current.minutes <= SALON_RULES.totalMin) return 'errAudienceEarly';
+  } else {
+    if (!admin && minutes < SALON_RULES.perMin) return 'errPerMin';
+    if (!admin && total - current.minutes + minutes < SALON_RULES.totalMin) return 'errTotalMin';
+  }
+  if (total - current.minutes + minutes > SALON_RULES.totalMax) return 'errTotalMax';
   return null;
 }
 
@@ -99,10 +108,12 @@ export interface ExportEntry {
   minutes: number;
   talk: { zh: string; en: string };
   food: { zh: string; en: string };
+  talkBy?: { zh: 'human' | 'ai'; en: 'human' | 'ai' };
+  foodBy?: { zh: 'human' | 'ai'; en: 'human' | 'ai' };
 }
 
 export function exportText(month: string, mode: 'new' | 'edit', e: ExportEntry): string {
-  return [
+  const lines = [
     `[SALON ${month}] ${mode === 'new' ? 'NEW' : 'EDIT'}`,
     `id: ${e.id}`,
     `who: ${e.who}`,
@@ -111,5 +122,8 @@ export function exportText(month: string, mode: 'new' | 'edit', e: ExportEntry):
     `talk(en): ${e.talk.en}`,
     `food(zh): ${e.food.zh}`,
     `food(en): ${e.food.en}`,
-  ].join('\n');
+  ];
+  if (e.talkBy) lines.push(`talk-by: zh=${e.talkBy.zh} en=${e.talkBy.en}`);
+  if (e.foodBy) lines.push(`food-by: zh=${e.foodBy.zh} en=${e.foodBy.en}`);
+  return lines.join('\n');
 }

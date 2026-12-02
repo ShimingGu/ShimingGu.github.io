@@ -29,7 +29,6 @@ const entries = salon[month] ?? [];
 const total = totalMinutes(entries);
 const isPast = date < new Date();
 
-// 仓库快照仅作离线回退；直播数据来自 Worker。identifier 哈希不出服务端。
 const snapshot = entries.map((e) => ({
   who: e.who,
   minutes: e.minutes,
@@ -78,35 +77,14 @@ const other = otherLang(lang);
 
   <section class="salon-section">
     <h2 class="salon-h2">{t.lineup}</h2>
-    <div class="lineup" id="lineup">
-      {
-        entries.length === 0 ? (
-          <p style="color: #7d7466;">{t.noEntries}</p>
-        ) : (
-          entries.map((e) => (
-            <article class="lineup-entry">
-              <div class="lineup-head">
-                <span class="lineup-who">{e.who}</span>
-                <span class="lineup-min">
-                  {e.minutes} {t.minUnit}
-                </span>
-              </div>
-              <p class="lineup-talk">{e.talk[lang] || e.talk[other]}</p>
-              <p class="lineup-food">
-                {lang === 'zh' ? '想吃：' : 'Wants: '}
-                {e.food[lang] || e.food[other]}
-              </p>
-            </article>
-          ))
-        )
-      }
-    </div>
+    <div id="lineup"></div>
   </section>
 
   {
     !isPast && (
       <section class="salon-section">
         <div class="salon-form">
+          <p class="edit-hint" id="audience-note" hidden>{t.audienceNote}</p>
           <div class="form-row">
             <div class="segmented" role="group" id="mode-seg">
               <button type="button" data-mode="new" aria-pressed="true">
@@ -116,17 +94,8 @@ const other = otherLang(lang);
                 {t.modeEdit}
               </button>
             </div>
-            <div class="segmented" role="group" id="lang-seg" aria-label={t.inputLang} style="margin-left: auto;">
-              <button type="button" data-ilang="zh" aria-pressed={lang === 'zh' ? 'true' : 'false'}>
-                中文
-              </button>
-              <button type="button" data-ilang="en" aria-pressed={lang === 'en' ? 'true' : 'false'}>
-                EN
-              </button>
-            </div>
           </div>
           <p class="edit-hint" id="edit-hint" hidden>{t.editHint}</p>
-          <p class="edit-hint">{t.langAuto}</p>
           <div class="field">
             <label for="sf-id">{t.idLabel}</label>
             <input id="sf-id" maxlength="24" autocomplete="off" />
@@ -135,9 +104,15 @@ const other = otherLang(lang);
             <label for="sf-who">{t.whoLabel}</label>
             <input id="sf-who" maxlength="40" autocomplete="off" />
           </div>
-          <div class="field">
-            <label for="sf-talk">{t.talkLabel}</label>
-            <input id="sf-talk" maxlength="2000" autocomplete="off" />
+          <div id="talk-fields">
+            <div class="field">
+              <label for="sf-talk-zh">{t.talkLabel} · 中文</label>
+              <input id="sf-talk-zh" maxlength="2000" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="sf-talk-en">{t.talkLabel} · English</label>
+              <input id="sf-talk-en" maxlength="2000" autocomplete="off" />
+            </div>
           </div>
           <div class="form-row">
             <div class="field" style="width: 170px; margin: 0;">
@@ -147,8 +122,12 @@ const other = otherLang(lang);
             <span class="will-total" id="sf-will"></span>
           </div>
           <div class="field">
-            <label for="sf-food">{t.foodLabel}</label>
-            <input id="sf-food" maxlength="2000" autocomplete="off" />
+            <label for="sf-food-zh">{t.foodLabel} · 中文</label>
+            <input id="sf-food-zh" maxlength="2000" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="sf-food-en">{t.foodLabel} · English</label>
+            <input id="sf-food-en" maxlength="2000" autocomplete="off" />
           </div>
           <button type="button" class="btn-salon" id="sf-submit">
             {t.submitNew}
@@ -179,15 +158,7 @@ const other = otherLang(lang);
 </SalonBase>
 
 <script>
-  import {
-    checkFields,
-    checkNew,
-    exportText,
-    totalMinutes,
-    isAdminId,
-    detectLang,
-    otherLang as langOther,
-  } from '../../../lib/salon';
+  import { checkFields, checkNew, exportText, totalMinutes, isAdminId } from '../../../lib/salon';
   import { salonUi } from '../../../i18n/salon';
 
   const { month, entries: snapshot, organizerEmail, api } = JSON.parse(
@@ -200,9 +171,11 @@ const other = otherLang(lang);
 
   const idIn = $('sf-id');
   const whoIn = $('sf-who');
-  const talkIn = $('sf-talk');
+  const talkZh = $('sf-talk-zh');
+  const talkEn = $('sf-talk-en');
+  const foodZh = $('sf-food-zh');
+  const foodEn = $('sf-food-en');
   const minIn = $('sf-min');
-  const foodIn = $('sf-food');
   const msg = $('sf-msg');
   const exportBox = $('sf-export');
   const textOut = $('sf-text');
@@ -216,25 +189,39 @@ const other = otherLang(lang);
   let entries = snapshot;
   let live = false;
   let mode = 'new';
-  let ilang = lang;
 
   function say(key, ok) {
     msg.textContent = key ? t[key] : '';
     msg.className = 'form-msg ' + (ok ? 'ok' : 'error');
   }
 
-  function renderLineup() {
-    lineupEl.replaceChildren();
-    if (entries.length === 0) {
-      const p = document.createElement('p');
-      p.style.color = '#7d7466';
-      p.textContent = t.noEntries;
-      lineupEl.append(p);
-      return;
-    }
-    for (const e of entries) {
+  function autoTag(by, slot) {
+    if (!by || by[slot] !== 'ai') return null;
+    const s = document.createElement('span');
+    s.className = 'auto-tag';
+    s.textContent = t.autoTag;
+    return s;
+  }
+
+  function fieldLine(e, field, cls) {
+    const p = document.createElement('p');
+    p.className = cls;
+    const by = e[field + 'By'];
+    const slot = e[field][lang] ? lang : other;
+    p.textContent = (field === 'food' ? (lang === 'zh' ? '想吃：' : 'Wants: ') : '') + (e[field][slot] || '');
+    const tag = autoTag(by, slot);
+    if (tag && e[field][slot]) p.append(' ', tag);
+    return p;
+  }
+
+  function renderGroup(list, heading, audience) {
+    const h = document.createElement('h3');
+    h.className = 'lineup-group-h';
+    h.textContent = `${heading} · ${list.length}`;
+    lineupEl.append(h);
+    for (const e of list) {
       const art = document.createElement('article');
-      art.className = 'lineup-entry';
+      art.className = 'lineup-entry' + (audience ? ' audience' : '');
       const head = document.createElement('div');
       head.className = 'lineup-head';
       const who = document.createElement('span');
@@ -244,15 +231,26 @@ const other = otherLang(lang);
       min.className = 'lineup-min';
       min.textContent = `${e.minutes} ${t.minUnit}`;
       head.append(who, min);
-      const talk = document.createElement('p');
-      talk.className = 'lineup-talk';
-      talk.textContent = e.talk[lang] || e.talk[other];
-      const food = document.createElement('p');
-      food.className = 'lineup-food';
-      food.textContent = (lang === 'zh' ? '想吃：' : 'Wants: ') + (e.food[lang] || e.food[other]);
-      art.append(head, talk, food);
+      art.append(head);
+      if (!audience) art.append(fieldLine(e, 'talk', 'lineup-talk'));
+      art.append(fieldLine(e, 'food', 'lineup-food'));
       lineupEl.append(art);
     }
+  }
+
+  function renderLineup() {
+    lineupEl.replaceChildren();
+    const speakers = entries.filter((e) => e.minutes > 0);
+    const audience = entries.filter((e) => e.minutes === 0);
+    if (entries.length === 0) {
+      const p = document.createElement('p');
+      p.style.color = '#7d7466';
+      p.textContent = t.noEntries;
+      lineupEl.append(p);
+      return;
+    }
+    if (speakers.length) renderGroup(speakers, t.speakersHeading, false);
+    if (audience.length) renderGroup(audience, t.audienceHeading, true);
   }
 
   function updateBudget() {
@@ -271,8 +269,7 @@ const other = otherLang(lang);
     try {
       const r = await fetch(`${api}/salon/${month}`, { signal: AbortSignal.timeout(8000) });
       if (!r.ok) throw new Error('bad status');
-      const j = await r.json();
-      entries = j.entries;
+      entries = (await r.json()).entries;
       live = true;
       renderLineup();
       updateBudget();
@@ -288,6 +285,14 @@ const other = otherLang(lang);
     entries = (await r.json()).entries;
     renderLineup();
     updateBudget();
+  }
+
+  function syncRole() {
+    const m = parseInt(minIn.value, 10);
+    const audience = m === 0;
+    $('talk-fields').hidden = audience;
+    $('audience-note').hidden = !audience;
+    updateWill();
   }
 
   function updateWill() {
@@ -308,7 +313,7 @@ const other = otherLang(lang);
       entries.map((e) => ({ ...e, idHash: '' })),
       '__offline_no_dup_check__',
       entry.minutes,
-      id,
+      entry.id,
     );
     if (mode === 'new' && err) {
       say(err, false);
@@ -336,71 +341,76 @@ const other = otherLang(lang);
       $('edit-hint').hidden = mode !== 'edit';
       if (mode === 'edit') {
         whoIn.value = '';
-        talkIn.value = '';
-        foodIn.value = '';
+        talkZh.value = '';
+        talkEn.value = '';
+        foodZh.value = '';
+        foodEn.value = '';
         minIn.value = '';
-        whoIn.placeholder = t.editPlaceholder;
-        talkIn.placeholder = t.editPlaceholder;
-        foodIn.placeholder = t.editPlaceholder;
-        minIn.placeholder = t.editPlaceholder;
+        for (const el of [whoIn, talkZh, talkEn, foodZh, foodEn, minIn]) el.placeholder = t.editPlaceholder;
       } else {
-        whoIn.placeholder = '';
-        talkIn.placeholder = '';
-        foodIn.placeholder = '';
-        minIn.placeholder = '';
+        for (const el of [whoIn, talkZh, talkEn, foodZh, foodEn, minIn]) el.placeholder = '';
         minIn.value = '20';
       }
       say(null, false);
       exportBox.hidden = true;
-      updateWill();
+      syncRole();
     }),
   );
 
-  document.querySelectorAll('#lang-seg button').forEach((btn) =>
-    btn.addEventListener('click', () => {
-      ilang = btn.dataset.ilang;
-      document
-        .querySelectorAll('#lang-seg button')
-        .forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
-    }),
-  );
-
-  minIn.addEventListener('input', updateWill);
+  minIn.addEventListener('input', syncRole);
 
   submitBtn.addEventListener('click', async () => {
     const id = idIn.value.trim();
     const who = whoIn.value.trim();
     const minutesRaw = minIn.value.trim();
     const minutes = minutesRaw === '' ? undefined : parseInt(minutesRaw, 10);
-    const talk = talkIn.value.trim();
-    const food = foodIn.value.trim();
+    const tz = talkZh.value.trim();
+    const te = talkEn.value.trim();
+    const fz = foodZh.value.trim();
+    const fe = foodEn.value.trim();
 
     if (!id) {
       say('errIdEmpty', false);
       return;
     }
+    if (minutes !== undefined && (!Number.isInteger(minutes) || minutes < 0)) {
+      say(!Number.isInteger(minutes) ? 'errMinutesInt' : 'errNegative', false);
+      return;
+    }
+    const m = minutes ?? 20;
+    if (m === 0 && !isAdminId(id) && totalMinutes(entries) <= 20) {
+      say('errAudienceEarly', false);
+      return;
+    }
+    if (m > 0 && !isAdminId(id) && minutes !== undefined && minutes < 10) {
+      say('errPerMin', false);
+      return;
+    }
     if (mode === 'new') {
-      const fieldErr = checkFields(id, who, minutes ?? NaN, talk, food);
-      if (fieldErr) {
-        say(fieldErr, false);
+      if (m > 0 && !tz && !te) {
+        say('errTalkEmpty', false);
         return;
       }
-    } else if (
-      minutes !== undefined &&
-      (!Number.isInteger(minutes) || minutes < 0 || (minutes < 10 && !isAdminId(id)))
-    ) {
-      say(!Number.isInteger(minutes) ? 'errMinutesInt' : minutes < 0 ? 'errNegative' : 'errPerMin', false);
-      return;
+      if (!fz && !fe) {
+        say('errFoodEmpty', false);
+        return;
+      }
+      if (!who) {
+        say('errWhoEmpty', false);
+        return;
+      }
     }
 
     submitBtn.disabled = true;
     submitBtn.textContent = t.submitting;
     try {
-      const payload = { id, lang: ilang };
+      const payload = {
+        id,
+        talk: { zh: tz, en: te },
+        food: { zh: fz, en: fe },
+      };
       if (who) payload.who = who;
       if (minutes !== undefined) payload.minutes = minutes;
-      if (talk) payload.talk = talk;
-      if (food) payload.food = food;
 
       if (live) {
         try {
@@ -430,9 +440,11 @@ const other = otherLang(lang);
       const entry = {
         id,
         who: who || '(edit)',
-        minutes: minutes ?? 20,
-        talk: { [detectLang(talk)]: talk, [langOther(detectLang(talk))]: '' },
-        food: { [detectLang(food)]: food, [langOther(detectLang(food))]: '' },
+        minutes: m,
+        talk: { zh: tz, en: te },
+        food: { zh: fz, en: fe },
+        talkBy: { zh: tz ? 'human' : 'ai', en: te ? 'human' : 'ai' },
+        foodBy: { zh: fz ? 'human' : 'ai', en: fe ? 'human' : 'ai' },
       };
       offlineExport(entry);
     } finally {
@@ -455,6 +467,6 @@ const other = otherLang(lang);
 
   renderLineup();
   updateBudget();
-  updateWill();
+  syncRole();
   loadLive();
 </script>

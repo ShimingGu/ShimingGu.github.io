@@ -1,4 +1,4 @@
-import { checkFields, checkNew, checkEdit, hashId, totalMinutes, detectLang, otherLang } from '../../../src/lib/salon';
+import { checkFields, checkNew, checkEdit, hashId, totalMinutes } from '../../../src/lib/salon';
 import { mergeVisitors, type VisitorPoint } from '../../../src/lib/visitors';
 
 interface StoredEntry {
@@ -7,6 +7,8 @@ interface StoredEntry {
   minutes: number;
   talk: { zh: string; en: string };
   food: { zh: string; en: string };
+  talkBy?: { zh: 'human' | 'ai'; en: 'human' | 'ai' };
+  foodBy?: { zh: 'human' | 'ai'; en: 'human' | 'ai' };
   createdAt: string;
 }
 
@@ -61,7 +63,51 @@ const publicView = (e: StoredEntry) => ({
   minutes: e.minutes,
   talk: e.talk,
   food: e.food,
+  talkBy: e.talkBy ?? { zh: 'human', en: 'human' },
+  foodBy: e.foodBy ?? { zh: 'human', en: 'human' },
 });
+
+interface FieldResult {
+  zh: string;
+  en: string;
+  byZh: 'human' | 'ai';
+  byEn: 'human' | 'ai';
+}
+
+const emptyField = (): FieldResult => ({ zh: '', en: '', byZh: 'human', byEn: 'human' });
+
+// 双语都人工填写 → 不自动翻译；只填一侧 → 另一侧 AI 翻译并标注
+async function mergeField(
+  env: Env,
+  cur: { zh: string; en: string },
+  curBy: { zh: 'human' | 'ai'; en: 'human' | 'ai' },
+  zh: string,
+  en: string,
+  kind: 'talk' | 'food',
+  required: boolean,
+): Promise<FieldResult> {
+  if (!required) return emptyField();
+  const cz = cur.zh || '';
+  const ce = cur.en || '';
+  const changedZh = !!zh && zh !== cz;
+  const changedEn = !!en && en !== ce;
+  let nz = changedZh ? zh : cz;
+  let ne = changedEn ? en : ce;
+  let nbz: 'human' | 'ai' = changedZh ? 'human' : (curBy.zh ?? 'human');
+  let nbe: 'human' | 'ai' = changedEn ? 'human' : (curBy.en ?? 'human');
+  if (changedZh && !changedEn && nbe === 'ai' && nz) {
+    ne = await translate(env, nz, 'zh', 'en', kind);
+  } else if (changedEn && !changedZh && nbz === 'ai' && ne) {
+    nz = await translate(env, ne, 'en', 'zh', kind);
+  } else if (!nz && ne) {
+    nz = await translate(env, ne, 'en', 'zh', kind);
+    nbz = 'ai';
+  } else if (!ne && nz) {
+    ne = await translate(env, nz, 'zh', 'en', kind);
+    nbe = 'ai';
+  }
+  return { zh: nz, en: ne, byZh: nbz, byEn: nbe };
+}
 
 async function loadEntries(env: Env, month: string): Promise<StoredEntry[]> {
   const raw = await env.SALON_KV.get(`m:${month}`);
@@ -216,11 +262,13 @@ export default {
         const id = String(body.id ?? '').trim();
         const who = String(body.who ?? '');
         const minutes = Number(body.minutes);
-        const lang = body.lang === 'en' ? 'en' : 'zh';
-        const other = lang === 'zh' ? 'en' : 'zh';
-        const talk = String(body.talk ?? '');
-        const food = String(body.food ?? '');
-        if (talk.length > MAX_CHARS || food.length > MAX_CHARS) {
+        const talkIn = (body.talk ?? {}) as { zh?: string; en?: string };
+        const foodIn = (body.food ?? {}) as { zh?: string; en?: string };
+        const tz = String(talkIn.zh ?? '').trim();
+        const te = String(talkIn.en ?? '').trim();
+        const fz = String(foodIn.zh ?? '').trim();
+        const fe = String(foodIn.en ?? '').trim();
+        if (tz.length + te.length > MAX_CHARS || fz.length + fe.length > MAX_CHARS) {
           return json(env, origin, { error: 'errTooLong' }, 400);
         }
 
@@ -228,22 +276,21 @@ export default {
         const idHash = await hashId(id);
 
         if (request.method === 'POST') {
-          const fieldErr = checkFields(id, who, minutes, talk, food);
+          const fieldErr = checkFields(id, who, minutes, fz || fe);
           if (fieldErr) return json(env, origin, { error: fieldErr }, 400);
+          if (minutes > 0 && !tz && !te) return json(env, origin, { error: 'errTalkEmpty' }, 400);
           const ruleErr = checkNew(entries, idHash, minutes, id);
           if (ruleErr) return json(env, origin, { error: ruleErr }, 409);
-          const [talkOther, foodOther] = await Promise.all([
-            translate(env, talk, detectLang(talk), otherLang(detectLang(talk)), 'talk'),
-            translate(env, food, detectLang(food), otherLang(detectLang(food)), 'food'),
-          ]);
-          const talkLang = detectLang(talk);
-          const foodLang = detectLang(food);
+          const talkField = await mergeField(env, { zh: '', en: '' }, { zh: 'human', en: 'human' }, tz, te, 'talk', minutes > 0);
+          const foodField = await mergeField(env, { zh: '', en: '' }, { zh: 'human', en: 'human' }, fz, fe, 'food', true);
           const entry: StoredEntry = {
             idHash,
             who: who.trim(),
             minutes,
-            talk: { [talkLang]: talk.trim(), [otherLang(talkLang)]: talkOther } as StoredEntry['talk'],
-            food: { [foodLang]: food.trim(), [otherLang(foodLang)]: foodOther } as StoredEntry['food'],
+            talk: { zh: talkField.zh, en: talkField.en },
+            talkBy: { zh: talkField.byZh, en: talkField.byEn },
+            food: { zh: foodField.zh, en: foodField.en },
+            foodBy: { zh: foodField.byZh, en: foodField.byEn },
             createdAt: new Date().toISOString(),
           };
           entries.push(entry);
@@ -256,34 +303,44 @@ export default {
         const current = entries[idx];
         const nextWho = body.who === undefined ? current.who : String(body.who);
         const nextMinutes = body.minutes === undefined ? current.minutes : Number(body.minutes);
-        const nextTalk = body.talk === undefined ? current.talk[lang] : String(body.talk);
-        const nextFood = body.food === undefined ? current.food[lang] : String(body.food);
-        const fieldErr = checkFields(id, nextWho, nextMinutes, nextTalk, nextFood);
+        const fieldErr = checkFields(
+          id,
+          nextWho,
+          nextMinutes,
+          fz || fe || current.food.zh || current.food.en,
+        );
         if (fieldErr) return json(env, origin, { error: fieldErr }, 400);
+        if (nextMinutes > 0 && !tz && !te && !current.talk.zh && !current.talk.en) {
+          return json(env, origin, { error: 'errTalkEmpty' }, 400);
+        }
         const ruleErr = checkEdit(entries, idHash, nextMinutes, id);
         if (ruleErr) return json(env, origin, { error: ruleErr }, 409);
-        const talkChanged = nextTalk.trim() !== current.talk[lang] && nextTalk.trim() !== current.talk[other];
-        const foodChanged = nextFood.trim() !== current.food[lang] && nextFood.trim() !== current.food[other];
-        const talkLang = detectLang(nextTalk);
-        const foodLang = detectLang(nextFood);
-        const [talkOther, foodOther] = await Promise.all([
-          talkChanged
-            ? translate(env, nextTalk, talkLang, otherLang(talkLang), 'talk')
-            : Promise.resolve(current.talk[otherLang(talkLang)]),
-          foodChanged
-            ? translate(env, nextFood, foodLang, otherLang(foodLang), 'food')
-            : Promise.resolve(current.food[otherLang(foodLang)]),
-        ]);
+        const talkField = await mergeField(
+          env,
+          current.talk,
+          current.talkBy ?? { zh: 'human', en: 'human' },
+          tz,
+          te,
+          'talk',
+          nextMinutes > 0,
+        );
+        const foodField = await mergeField(
+          env,
+          current.food,
+          current.foodBy ?? { zh: 'human', en: 'human' },
+          fz,
+          fe,
+          'food',
+          true,
+        );
         const entry: StoredEntry = {
           ...current,
           who: nextWho.trim(),
           minutes: nextMinutes,
-          talk: talkChanged
-            ? ({ [talkLang]: nextTalk.trim(), [otherLang(talkLang)]: talkOther } as StoredEntry['talk'])
-            : current.talk,
-          food: foodChanged
-            ? ({ [foodLang]: nextFood.trim(), [otherLang(foodLang)]: foodOther } as StoredEntry['food'])
-            : current.food,
+          talk: { zh: talkField.zh, en: talkField.en },
+          talkBy: { zh: talkField.byZh, en: talkField.byEn },
+          food: { zh: foodField.zh, en: foodField.en },
+          foodBy: { zh: foodField.byZh, en: foodField.byEn },
         };
         entries[idx] = entry;
         await env.SALON_KV.put(`m:${month}`, JSON.stringify(entries));

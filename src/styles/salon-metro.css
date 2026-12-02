@@ -249,6 +249,22 @@ body.metro .lineup-entry {
   padding: 14px 16px;
 }
 
+body.metro .lineup-entry.audience {
+  border-left-color: #86868b;
+}
+
+body.metro .lineup-group-h {
+  color: rgba(43, 38, 32, 0.6);
+  font-weight: 300;
+  text-transform: lowercase;
+}
+
+body.metro .auto-tag {
+  border-radius: 0;
+  border-color: rgba(43, 38, 32, 0.35);
+  color: rgba(43, 38, 32, 0.6);
+}
+
 body.metro .lineup-who {
   color: #2b2620;
   font-weight: 600;

@@ -95,6 +95,14 @@ const other = otherLang(lang);
                 {t.modeEdit}
               </button>
             </div>
+            <div class="segmented" role="group" id="lang-seg" aria-label={t.inputLang} style="margin-left: auto;">
+              <button type="button" data-ilang="zh" aria-pressed={lang === 'zh' ? 'true' : 'false'}>
+                中文
+              </button>
+              <button type="button" data-ilang="en" aria-pressed={lang === 'en' ? 'true' : 'false'}>
+                EN
+              </button>
+            </div>
           </div>
           <p class="edit-hint" id="edit-hint" hidden>{t.editHint}</p>
           <div class="field">
@@ -107,12 +115,8 @@ const other = otherLang(lang);
           </div>
           <div id="talk-fields">
             <div class="field">
-              <label for="sf-talk-zh">{t.talkLabel} · 中文</label>
-              <input id="sf-talk-zh" maxlength="2000" autocomplete="off" />
-            </div>
-            <div class="field">
-              <label for="sf-talk-en">{t.talkLabel} · English</label>
-              <input id="sf-talk-en" maxlength="2000" autocomplete="off" />
+              <label for="sf-talk">{t.talkLabel}</label>
+              <input id="sf-talk" maxlength="2000" autocomplete="off" />
             </div>
           </div>
           <div class="form-row">
@@ -123,12 +127,8 @@ const other = otherLang(lang);
             <span class="will-total" id="sf-will"></span>
           </div>
           <div class="field">
-            <label for="sf-food-zh">{t.foodLabel} · 中文</label>
-            <input id="sf-food-zh" maxlength="2000" autocomplete="off" />
-          </div>
-          <div class="field">
-            <label for="sf-food-en">{t.foodLabel} · English</label>
-            <input id="sf-food-en" maxlength="2000" autocomplete="off" />
+            <label for="sf-food">{t.foodLabel}</label>
+            <input id="sf-food" maxlength="2000" autocomplete="off" />
           </div>
           <button type="button" class="btn-salon" id="sf-submit">
             {t.submitNew}
@@ -159,7 +159,14 @@ const other = otherLang(lang);
 </SalonBase>
 
 <script>
-  import { checkFields, checkNew, exportText, totalMinutes, isAdminId } from '../../../lib/salon';
+  import {
+    checkFields,
+    checkNew,
+    exportText,
+    totalMinutes,
+    isAdminId,
+    detectLang,
+  } from '../../../lib/salon';
   import { salonUi } from '../../../i18n/salon';
 
   const { month, entries: snapshot, organizerEmail, api } = JSON.parse(
@@ -172,10 +179,8 @@ const other = otherLang(lang);
 
   const idIn = $('sf-id');
   const whoIn = $('sf-who');
-  const talkZh = $('sf-talk-zh');
-  const talkEn = $('sf-talk-en');
-  const foodZh = $('sf-food-zh');
-  const foodEn = $('sf-food-en');
+  const talkIn = $('sf-talk');
+  const foodIn = $('sf-food');
   const minIn = $('sf-min');
   const msg = $('sf-msg');
   const exportBox = $('sf-export');
@@ -190,6 +195,24 @@ const other = otherLang(lang);
   let entries = snapshot;
   let live = false;
   let mode = 'new';
+  let ilang = lang;
+  const drafts = { talk: { zh: '', en: '' }, food: { zh: '', en: '' } };
+
+  function stash() {
+    drafts.talk[ilang] = talkIn.value;
+    drafts.food[ilang] = foodIn.value;
+  }
+
+  function resetForm() {
+    idIn.value = '';
+    whoIn.value = '';
+    talkIn.value = '';
+    foodIn.value = '';
+    drafts.talk = { zh: '', en: '' };
+    drafts.food = { zh: '', en: '' };
+    minIn.value = mode === 'new' ? '20' : '';
+    syncRole();
+  }
 
   function say(key, ok) {
     msg.textContent = key ? t[key] : '';
@@ -324,6 +347,7 @@ const other = otherLang(lang);
     say(mode === 'new' ? 'okNew' : 'okEdit', true);
     textOut.value = exportText(month, mode, entry);
     exportBox.hidden = false;
+    resetForm();
     if (organizerEmail) {
       mailLink.hidden = false;
       mailLink.href =
@@ -343,19 +367,31 @@ const other = otherLang(lang);
       $('edit-hint').hidden = mode !== 'edit';
       if (mode === 'edit') {
         whoIn.value = '';
-        talkZh.value = '';
-        talkEn.value = '';
-        foodZh.value = '';
-        foodEn.value = '';
+        talkIn.value = '';
+        foodIn.value = '';
         minIn.value = '';
-        for (const el of [whoIn, talkZh, talkEn, foodZh, foodEn, minIn]) el.placeholder = t.editPlaceholder;
+        drafts.talk = { zh: '', en: '' };
+        drafts.food = { zh: '', en: '' };
+        for (const el of [whoIn, talkIn, foodIn, minIn]) el.placeholder = t.editPlaceholder;
       } else {
-        for (const el of [whoIn, talkZh, talkEn, foodZh, foodEn, minIn]) el.placeholder = '';
+        for (const el of [whoIn, talkIn, foodIn, minIn]) el.placeholder = '';
         minIn.value = '20';
       }
       say(null, false);
       exportBox.hidden = true;
       syncRole();
+    }),
+  );
+
+  document.querySelectorAll('#lang-seg button').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      stash();
+      ilang = btn.dataset.ilang;
+      document
+        .querySelectorAll('#lang-seg button')
+        .forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      talkIn.value = drafts.talk[ilang];
+      foodIn.value = drafts.food[ilang];
     }),
   );
 
@@ -367,10 +403,28 @@ const other = otherLang(lang);
     const who = whoIn.value.trim();
     const minutesRaw = minIn.value.trim();
     const minutes = minutesRaw === '' ? undefined : parseInt(minutesRaw, 10);
-    const tz = talkZh.value.trim();
-    const te = talkEn.value.trim();
-    const fz = foodZh.value.trim();
-    const fe = foodEn.value.trim();
+    stash();
+    let tz = drafts.talk.zh.trim();
+    let te = drafts.talk.en.trim();
+    let fz = drafts.food.zh.trim();
+    let fe = drafts.food.en.trim();
+    // 兜底：单侧填写但语言与槽位不符时纠正到实际语言槽
+    if (tz && !te && detectLang(tz) === 'en') {
+      te = tz;
+      tz = '';
+    }
+    if (te && !tz && detectLang(te) === 'zh') {
+      tz = te;
+      te = '';
+    }
+    if (fz && !fe && detectLang(fz) === 'en') {
+      fe = fz;
+      fz = '';
+    }
+    if (fe && !fz && detectLang(fe) === 'zh') {
+      fz = fe;
+      fe = '';
+    }
 
     if (!id) {
       say('errIdEmpty', false);
@@ -439,6 +493,7 @@ const other = otherLang(lang);
           updateBudget();
           exportBox.hidden = true;
           say(mode === 'new' ? 'okLive' : 'okEditLive', true);
+          resetForm();
           return;
         } catch {
           // network dropped mid-submit: fall back to export flow

@@ -1,4 +1,4 @@
-import { checkFields, checkNew, checkEdit, hashId, totalMinutes } from '../../../src/lib/salon';
+import { checkFields, checkNew, checkEdit, hashId, totalMinutes, isAdminId } from '../../../src/lib/salon';
 import { mergeVisitors, type VisitorPoint } from '../../../src/lib/visitors';
 
 interface StoredEntry {
@@ -9,6 +9,7 @@ interface StoredEntry {
   food: { zh: string; en: string };
   talkBy?: { zh: 'human' | 'ai'; en: 'human' | 'ai' };
   foodBy?: { zh: 'human' | 'ai'; en: 'human' | 'ai' };
+  audience?: boolean;
   createdAt: string;
 }
 
@@ -65,6 +66,7 @@ const publicView = (e: StoredEntry) => ({
   food: e.food,
   talkBy: e.talkBy ?? { zh: 'human', en: 'human' },
   foodBy: e.foodBy ?? { zh: 'human', en: 'human' },
+  audience: e.audience ?? e.minutes === 0,
 });
 
 interface FieldResult {
@@ -278,10 +280,11 @@ export default {
         if (request.method === 'POST') {
           const fieldErr = checkFields(id, who, minutes, fz || fe);
           if (fieldErr) return json(env, origin, { error: fieldErr }, 400);
-          if (minutes > 0 && !tz && !te) return json(env, origin, { error: 'errTalkEmpty' }, 400);
+          const audience = minutes === 0 && !isAdminId(id);
+          if (!audience && !tz && !te) return json(env, origin, { error: 'errTalkEmpty' }, 400);
           const ruleErr = checkNew(entries, idHash, minutes, id);
           if (ruleErr) return json(env, origin, { error: ruleErr }, 409);
-          const talkField = await mergeField(env, { zh: '', en: '' }, { zh: 'human', en: 'human' }, tz, te, 'talk', minutes > 0);
+          const talkField = await mergeField(env, { zh: '', en: '' }, { zh: 'human', en: 'human' }, tz, te, 'talk', !audience);
           const foodField = await mergeField(env, { zh: '', en: '' }, { zh: 'human', en: 'human' }, fz, fe, 'food', true);
           const entry: StoredEntry = {
             idHash,
@@ -291,6 +294,7 @@ export default {
             talkBy: { zh: talkField.byZh, en: talkField.byEn },
             food: { zh: foodField.zh, en: foodField.en },
             foodBy: { zh: foodField.byZh, en: foodField.byEn },
+            audience,
             createdAt: new Date().toISOString(),
           };
           entries.push(entry);
@@ -315,6 +319,10 @@ export default {
         }
         const ruleErr = checkEdit(entries, idHash, nextMinutes, id);
         if (ruleErr) return json(env, origin, { error: ruleErr }, 409);
+        const nextAudience = nextMinutes === 0 && !isAdminId(id);
+        if (!nextAudience && !tz && !te && !current.talk.zh && !current.talk.en) {
+          return json(env, origin, { error: 'errTalkEmpty' }, 400);
+        }
         const talkField = await mergeField(
           env,
           current.talk,
@@ -322,7 +330,7 @@ export default {
           tz,
           te,
           'talk',
-          nextMinutes > 0,
+          !nextAudience,
         );
         const foodField = await mergeField(
           env,
@@ -341,6 +349,7 @@ export default {
           talkBy: { zh: talkField.byZh, en: talkField.byEn },
           food: { zh: foodField.zh, en: foodField.en },
           foodBy: { zh: foodField.byZh, en: foodField.byEn },
+          audience: nextAudience,
         };
         entries[idx] = entry;
         await env.SALON_KV.put(`m:${month}`, JSON.stringify(entries));

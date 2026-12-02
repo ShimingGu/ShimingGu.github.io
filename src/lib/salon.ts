@@ -23,6 +23,7 @@ export interface ClientEntry {
   food: { zh: string; en: string };
   talkBy?: { zh: 'human' | 'ai'; en: 'human' | 'ai' };
   foodBy?: { zh: 'human' | 'ai'; en: 'human' | 'ai' };
+  audience?: boolean;
 }
 
 export async function hashId(id: string): Promise<string> {

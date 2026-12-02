@@ -72,6 +72,7 @@ const other = otherLang(lang);
       <span style="right: 0;">{SALON_RULES.totalMax} {t.minUnit}</span>
     </div>
     <p class="live-status" id="live-status"></p>
+    <p class="audience-mode">{t.audienceMode}</p>
     <p class="rules">{t.rules}</p>
   </section>
 
@@ -214,34 +215,11 @@ const other = otherLang(lang);
     return p;
   }
 
-  function renderGroup(list, heading, audience) {
-    const h = document.createElement('h3');
-    h.className = 'lineup-group-h';
-    h.textContent = `${heading} · ${list.length}`;
-    lineupEl.append(h);
-    for (const e of list) {
-      const art = document.createElement('article');
-      art.className = 'lineup-entry' + (audience ? ' audience' : '');
-      const head = document.createElement('div');
-      head.className = 'lineup-head';
-      const who = document.createElement('span');
-      who.className = 'lineup-who';
-      who.textContent = e.who;
-      const min = document.createElement('span');
-      min.className = 'lineup-min';
-      min.textContent = `${e.minutes} ${t.minUnit}`;
-      head.append(who, min);
-      art.append(head);
-      if (!audience) art.append(fieldLine(e, 'talk', 'lineup-talk'));
-      art.append(fieldLine(e, 'food', 'lineup-food'));
-      lineupEl.append(art);
-    }
-  }
-
   function renderLineup() {
     lineupEl.replaceChildren();
-    const speakers = entries.filter((e) => e.minutes > 0);
-    const audience = entries.filter((e) => e.minutes === 0);
+    const isAud = (e) => e.audience ?? e.minutes === 0;
+    const speakers = entries.filter((e) => !isAud(e));
+    const audience = entries.filter((e) => isAud(e));
     if (entries.length === 0) {
       const p = document.createElement('p');
       p.style.color = '#7d7466';
@@ -249,8 +227,32 @@ const other = otherLang(lang);
       lineupEl.append(p);
       return;
     }
-    if (speakers.length) renderGroup(speakers, t.speakersHeading, false);
-    if (audience.length) renderGroup(audience, t.audienceHeading, true);
+    for (const e of speakers) lineupEl.append(entryCard(e, false));
+    if (audience.length) {
+      const h = document.createElement('h3');
+      h.className = 'lineup-group-h';
+      h.textContent = `${t.audienceHeading} · ${audience.length}`;
+      lineupEl.append(h);
+      for (const e of audience) lineupEl.append(entryCard(e, true));
+    }
+  }
+
+  function entryCard(e, audience) {
+    const art = document.createElement('article');
+    art.className = 'lineup-entry' + (audience ? ' audience' : '');
+    const head = document.createElement('div');
+    head.className = 'lineup-head';
+    const who = document.createElement('span');
+    who.className = 'lineup-who';
+    who.textContent = e.who;
+    const min = document.createElement('span');
+    min.className = 'lineup-min';
+    min.textContent = `${e.minutes} ${t.minUnit}`;
+    head.append(who, min);
+    art.append(head);
+    if (!audience) art.append(fieldLine(e, 'talk', 'lineup-talk'));
+    art.append(fieldLine(e, 'food', 'lineup-food'));
+    return art;
   }
 
   function updateBudget() {
@@ -289,7 +291,7 @@ const other = otherLang(lang);
 
   function syncRole() {
     const m = parseInt(minIn.value, 10);
-    const audience = m === 0;
+    const audience = m === 0 && !isAdminId(idIn.value);
     $('talk-fields').hidden = audience;
     $('audience-note').hidden = !audience;
     updateWill();
@@ -358,6 +360,7 @@ const other = otherLang(lang);
   );
 
   minIn.addEventListener('input', syncRole);
+  idIn.addEventListener('input', syncRole);
 
   submitBtn.addEventListener('click', async () => {
     const id = idIn.value.trim();
@@ -378,16 +381,17 @@ const other = otherLang(lang);
       return;
     }
     const m = minutes ?? 20;
-    if (m === 0 && !isAdminId(id) && totalMinutes(entries) <= 20) {
+    const audience = m === 0 && !isAdminId(id);
+    if (audience && totalMinutes(entries) <= 20) {
       say('errAudienceEarly', false);
       return;
     }
-    if (m > 0 && !isAdminId(id) && minutes !== undefined && minutes < 10) {
+    if (!audience && minutes !== undefined && minutes < 10 && !isAdminId(id)) {
       say('errPerMin', false);
       return;
     }
     if (mode === 'new') {
-      if (m > 0 && !tz && !te) {
+      if (!audience && !tz && !te) {
         say('errTalkEmpty', false);
         return;
       }

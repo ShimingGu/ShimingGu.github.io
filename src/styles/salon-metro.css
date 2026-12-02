@@ -257,6 +257,12 @@ body.metro .lineup-group-h {
   color: rgba(43, 38, 32, 0.6);
   font-weight: 300;
   text-transform: lowercase;
+  margin: 1.8rem 0 0.2rem;
+}
+
+body.metro .audience-mode {
+  color: rgba(43, 38, 32, 0.6);
+  font-weight: 300;
 }
 
 body.metro .auto-tag {

@@ -29,6 +29,7 @@ export const salonUi = {
     audienceNote:
       'Popcorn crowd seat (0 min): signup opens once total speaking time exceeds 20 minutes. Your food choice decides how much we order — prefer options proposed by the speakers.',
     errAudienceEarly: 'Popcorn crowd signup opens once total speaking time exceeds 20 minutes.',
+    errAudienceTalk: 'Audience (0 min) cannot include a talk; use 10+ minutes to speak.',
     noEntries: 'Nobody yet — the first slot is yours.',
     talkLabel: 'What I will talk about',
     minutesLabel: 'How long I will torture everyone (min)',
@@ -106,6 +107,7 @@ export const salonUi = {
     audienceNote:
       '吃瓜群众席（0 分钟）：演讲总时长超过 20 分钟后开放登记。你填的"我希望吃什么"决定我们订多少——建议在演讲者提出的选项里面选择。',
     errAudienceEarly: '演讲总时长超过 20 分钟后才开放吃瓜群众登记。',
+    errAudienceTalk: '听众（0 分钟）不能填讲题；要讲请填 10 分钟以上。',
     noEntries: '还没有人登记，第一个位置是你的。',
     talkLabel: '我讲什么',
     minutesLabel: '我会折磨大家多久（分钟）',

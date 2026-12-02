@@ -281,6 +281,7 @@ export default {
           const fieldErr = checkFields(id, who, minutes, fz || fe);
           if (fieldErr) return json(env, origin, { error: fieldErr }, 400);
           const audience = minutes === 0 && !isAdminId(id);
+          if (audience && (tz || te)) return json(env, origin, { error: 'errAudienceTalk' }, 400);
           if (!audience && !tz && !te) return json(env, origin, { error: 'errTalkEmpty' }, 400);
           const ruleErr = checkNew(entries, idHash, minutes, id);
           if (ruleErr) return json(env, origin, { error: ruleErr }, 409);
@@ -320,6 +321,7 @@ export default {
         const ruleErr = checkEdit(entries, idHash, nextMinutes, id);
         if (ruleErr) return json(env, origin, { error: ruleErr }, 409);
         const nextAudience = nextMinutes === 0 && !isAdminId(id);
+        if (nextAudience && (tz || te)) return json(env, origin, { error: 'errAudienceTalk' }, 400);
         if (!nextAudience && !tz && !te && !current.talk.zh && !current.talk.en) {
           return json(env, origin, { error: 'errTalkEmpty' }, 400);
         }

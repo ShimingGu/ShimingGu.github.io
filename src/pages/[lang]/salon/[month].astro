@@ -382,6 +382,10 @@ const other = otherLang(lang);
     }
     const m = minutes ?? 20;
     const audience = m === 0 && !isAdminId(id);
+    if (audience && (tz || te)) {
+      say('errAudienceTalk', false);
+      return;
+    }
     if (audience && totalMinutes(entries) <= 20) {
       say('errAudienceEarly', false);
       return;

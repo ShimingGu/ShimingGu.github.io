@@ -1,4 +1,4 @@
-import { checkFields, checkNew, checkEdit, hashId, totalMinutes, isAdminId } from '../../../src/lib/salon';
+import { checkFields, checkNew, checkEdit, hashId, totalMinutes, isAdminId, ADMIN_ID } from '../../../src/lib/salon';
 import { mergeVisitors, type VisitorPoint } from '../../../src/lib/visitors';
 
 interface StoredEntry {
@@ -238,6 +238,68 @@ export default {
 
     if (parts[0] === 'salon' && MONTH_RE.test(parts[1] ?? '')) {
       const month = parts[1];
+
+      if (parts[2] === 'tally' && request.method === 'GET') {
+        try {
+        const entries = await loadEntries(env, month);
+        const adminHash = await hashId(ADMIN_ID);
+        const counted = entries.filter((e) => e.idHash !== adminHash);
+        const topN = counted.length >= 10 ? 3 : 2;
+        const votes = new Map<string, number>();
+        for (const e of counted) {
+          const isAud = e.audience ?? (e.minutes === 0 && !e.talk.zh && !e.talk.en);
+          const text = e.food.zh || e.food.en || '';
+          const items = text
+            .split(/[、，,;；/]|或者|\bor\b/i)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          if (!items.length) continue;
+          const weight = (isAud ? 5 : 50) / items.length;
+          for (const it of items) votes.set(it, (votes.get(it) ?? 0) + weight);
+        }
+        const raw = [...votes.keys()];
+        let groups: { name: string; members: string[] }[] = raw.map((r) => ({ name: r, members: [r] }));
+        if (raw.length > 1) {
+          try {
+            const r = (await env.AI.run(env.TRANSLATE_MODEL as keyof AiModels, {
+              messages: [
+                {
+                  role: 'system',
+                  content:
+                    'You normalize menu options for a group lunch vote. Given a JSON array of raw option strings (Chinese and/or English), group strings that refer to the same dish or restaurant into clusters. Output ONLY JSON: [{"name": canonical short name (prefer Chinese if any member is Chinese, else English), "members": [raw strings]}]. Every input string must appear in exactly one cluster. Do not merge distinct dishes.',
+                },
+                { role: 'user', content: JSON.stringify(raw) },
+              ],
+              max_tokens: 2048,
+              temperature: 0,
+              chat_template_kwargs: { enable_thinking: false },
+            })) as { response?: string; choices?: { message?: { content?: string } }[] };
+            const out = (r.response ?? r.choices?.[0]?.message?.content ?? '').trim();
+            const json = out.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+            const parsed = JSON.parse(json) as { name: string; members: string[] }[];
+            const seen = new Set<string>();
+            const valid = parsed.every(
+              (g) =>
+                Array.isArray(g.members) &&
+                g.members.every((m) => votes.has(m) && !seen.has(m) && (seen.add(m), true)),
+            );
+            if (valid && seen.size === raw.length) groups = parsed;
+          } catch {
+            // fall back to exact-match groups
+          }
+        }
+        const scored = groups
+          .map((g) => ({ name: g.name, score: g.members.reduce((s, m) => s + (votes.get(m) ?? 0), 0) }))
+          .sort((a, b) => b.score - a.score);
+        return json(env, origin, {
+          options: scored.slice(0, topN).map((s) => s.name),
+          headcount: counted.length,
+          topN,
+        });
+        } catch {
+          return json(env, origin, { options: [], headcount: 0, topN: 2 });
+        }
+      }
 
       if (request.method === 'GET') {
         const entries = await loadEntries(env, month);

@@ -345,6 +345,17 @@ main.salon-main {
   margin: 2.4rem 0 1rem;
 }
 
+.tally-list {
+  margin: 0;
+  padding-left: 1.4rem;
+}
+
+.tally-list li {
+  margin: 0.35rem 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
 .auto-tag {
   display: inline-block;
   font-size: 0.65rem;

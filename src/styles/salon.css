@@ -345,15 +345,44 @@ main.salon-main {
   margin: 2.4rem 0 1rem;
 }
 
-.tally-list {
-  margin: 0;
-  padding-left: 1.4rem;
+.tally-hint {
+  font-size: 0.82rem;
+  color: #7d7466;
+  margin: 0 0 1rem;
 }
 
-.tally-list li {
-  margin: 0.35rem 0;
+.tally-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+}
+
+.tally-row.cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.tally-card {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  background: #fffdf7;
+  border: 1px solid #d8cfbf;
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
   font-size: 1.05rem;
   font-weight: 600;
+}
+
+.tally-rank {
+  color: #d4491f;
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .tally-row,
+  .tally-row.cols-3 {
+    grid-template-columns: 1fr;
+  }
 }
 
 .auto-tag {

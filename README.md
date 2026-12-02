@@ -81,10 +81,11 @@ npm run preview
   不填讲题、只填吃什么（决定订餐量，建议选演讲者提出的选项）。
   显示时"本期阵容/Line-up"直接领演讲者，吃瓜群众单独成组；
   管理员作弊码 `JiovanniPietroG` 豁免分钟下限与门控，且 0 分钟仍保留讲者身份与讲题（不丢信息）。
-- **订餐风向（试验模块）**：`GET /salon/:month/tally`。speaker 50 票、audience 5 票，
-  均匀拆到各自 food 的每个菜单项；Qwen3.8 做同义/跨语言聚类后聚合，
-  列 top2（除 JiovanniPietroG 外人数 <10）/ top3（>=10），不显示分数；
-  显示在吃瓜群众组与报名表之间。效果不好可整块拿掉。
+- **订餐风向（试验模块）**：`GET /salon/:month/tally`。Qwen3.8 先把 food 拆项
+  （咖啡汉堡→咖啡+汉堡）并分类正餐/非正餐；speaker 基数 50、audience 5，
+  单项票 = clamp(基数/n, 基数/5, 基数/2)，不回填——项多总和可超基数、项少可欠；
+  同义/跨语言聚类后**只排正餐**，列 top2（除 JiovanniPietroG 外人数 <10）/ top3（>=10），
+  不显示分数；横排左中/左中右固定列、窄屏堆叠，位于吃瓜群众组与报名表之间。效果不好可整块拿掉。
 - **双语来源标注**：talk/food 各有中英两个输入框；两栏都人工填写则不自动翻译；
   只填一侧时另一侧 AI 翻译并标 `auto-translation`/自动翻译（存储 talkBy/foodBy provenance）。
 - **即时翻译**：Worker 调 Workers AI（主 `@cf/qwen/qwen3.8-27b` 关思考，

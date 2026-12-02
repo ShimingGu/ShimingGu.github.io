@@ -83,7 +83,8 @@ const other = otherLang(lang);
 
   <section class="salon-section" id="tally-section" hidden>
     <h2 class="salon-h2">{t.tallyTitle}</h2>
-    <ol class="tally-list" id="tally-list"></ol>
+    <p class="tally-hint">{t.tallyMains}</p>
+    <div class="tally-row" id="tally-list"></div>
   </section>
 
   {
@@ -331,11 +332,18 @@ const other = otherLang(lang);
         return;
       }
       list.replaceChildren();
-      for (const name of j.options) {
-        const li = document.createElement('li');
-        li.textContent = name;
-        list.append(li);
-      }
+      list.className = 'tally-row' + (j.options.length >= 3 ? ' cols-3' : '');
+      j.options.forEach((name, k) => {
+        const card = document.createElement('div');
+        card.className = 'tally-card';
+        const rank = document.createElement('span');
+        rank.className = 'tally-rank';
+        rank.textContent = String(k + 1);
+        const label = document.createElement('span');
+        label.textContent = name;
+        card.append(rank, label);
+        list.append(card);
+      });
       sec.hidden = false;
     } catch {
       sec.hidden = true;

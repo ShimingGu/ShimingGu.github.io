@@ -257,8 +257,22 @@ body.metro .audience-h2 {
   margin: 2.4rem 0 1rem;
 }
 
-body.metro .tally-list li {
+body.metro .tally-hint {
+  color: rgba(43, 38, 32, 0.6);
   font-weight: 300;
+}
+
+body.metro .tally-card {
+  border: none;
+  border-left: 4px solid #1ba1e2;
+  border-radius: 0;
+  background: #fffdf7;
+  font-weight: 300;
+}
+
+body.metro .tally-rank {
+  color: #ff0097;
+  font-weight: 600;
 }
 
 body.metro .auto-tag {

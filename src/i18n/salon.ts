@@ -24,8 +24,8 @@ export const salonUi = {
     lineup: 'Line-up',
     audienceHeading: 'Popcorn Crowds',
     autoTag: 'AI-powered translation',
-    audienceMode:
-      'Audience signup: 0 minutes, opens once total speaking time exceeds 20 minutes; food choice only — it decides how much we order.',
+    audienceRules:
+      'If you are popcorn crowd, enter 0 minutes. Popcorn crowd signup opens once total speaking time exceeds 20 minutes; fill in only what to eat — it decides how much we order, and what we order when speakers offer more than one option.',
     audienceNote:
       'Popcorn crowd seat (0 min): signup opens once total speaking time exceeds 20 minutes. Your food choice decides how much we order — prefer options proposed by the speakers.',
     errAudienceEarly: 'Popcorn crowd signup opens once total speaking time exceeds 20 minutes.',
@@ -102,7 +102,8 @@ export const salonUi = {
     lineup: '本期阵容',
     audienceHeading: '吃瓜群众',
     autoTag: 'AI自动翻译',
-    audienceMode: '听众登记：0 分钟，演讲总时长超过 20 分钟后开放；只填吃什么——它决定我们订多少。',
+    audienceRules:
+      '如果你是吃瓜群众，填0分钟。吃瓜群众填写会在演讲总时长超过 20 分钟后开放；只填吃什么——它决定我们订多少、在演讲者提供多于一个选项的时候订什么',
     audienceNote:
       '吃瓜群众席（0 分钟）：演讲总时长超过 20 分钟后开放登记。你填的"我希望吃什么"决定我们订多少——建议在演讲者提出的选项里面选择。',
     errAudienceEarly: '演讲总时长超过 20 分钟后才开放吃瓜群众登记。',

@@ -147,7 +147,7 @@ async function translateOnce(
       env.TRANSLATE_MODEL,
       { max_tokens: 2048, temperature: 0.2, chat_template_kwargs: { enable_thinking: false } },
     ],
-    ['@cf/zai-org/glm-4.7-flash', { max_tokens: 2048, chat_template_kwargs: { enable_thinking: false } }],
+    ['@cf/google/gemma-4-26b-a4b-it', { max_tokens: 2048, chat_template_kwargs: { enable_thinking: false } }],
   ];
   for (const [model, extra] of attempts) {
     try {
@@ -157,17 +157,7 @@ async function translateOnce(
       // try next model in the chain
     }
   }
-  try {
-    const r = (await env.AI.run('@cf/meta/m2m100-1.2b', {
-      text,
-      source_lang: from,
-      target_lang: to,
-    })) as { translated_text?: string };
-    const out = r.translated_text?.trim() ?? '';
-    if (out && !degenerate(out)) return out;
-  } catch {
-    // leave slot empty; signup still succeeds
-  }
+  // 主备都失败时留空槽，不挡报名
   return '';
 }
 

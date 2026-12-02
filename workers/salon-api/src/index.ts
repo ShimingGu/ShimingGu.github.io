@@ -66,7 +66,7 @@ const publicView = (e: StoredEntry) => ({
   food: e.food,
   talkBy: e.talkBy ?? { zh: 'human', en: 'human' },
   foodBy: e.foodBy ?? { zh: 'human', en: 'human' },
-  audience: e.audience ?? e.minutes === 0,
+  audience: e.audience ?? (e.minutes === 0 && !e.talk.zh && !e.talk.en),
 });
 
 interface FieldResult {

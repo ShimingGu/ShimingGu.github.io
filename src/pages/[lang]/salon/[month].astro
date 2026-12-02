@@ -217,7 +217,7 @@ const other = otherLang(lang);
 
   function renderLineup() {
     lineupEl.replaceChildren();
-    const isAud = (e) => e.audience ?? e.minutes === 0;
+    const isAud = (e) => e.audience ?? (e.minutes === 0 && !e.talk.zh && !e.talk.en);
     const speakers = entries.filter((e) => !isAud(e));
     const audience = entries.filter((e) => isAud(e));
     if (entries.length === 0) {
@@ -229,8 +229,8 @@ const other = otherLang(lang);
     }
     for (const e of speakers) lineupEl.append(entryCard(e, false));
     if (audience.length) {
-      const h = document.createElement('h3');
-      h.className = 'lineup-group-h';
+      const h = document.createElement('h2');
+      h.className = 'salon-h2 audience-h2';
       h.textContent = `${t.audienceHeading} · ${audience.length}`;
       lineupEl.append(h);
       for (const e of audience) lineupEl.append(entryCard(e, true));

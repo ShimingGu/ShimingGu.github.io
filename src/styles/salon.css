@@ -341,11 +341,8 @@ main.salon-main {
   gap: 0.8rem;
 }
 
-.lineup-group-h {
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: #7d7466;
-  margin: 1.8rem 0 0.2rem;
+.audience-h2 {
+  margin: 2.4rem 0 1rem;
 }
 
 .audience-mode {

@@ -23,7 +23,7 @@ export const salonUi = {
       'At least 10 min per speaker; 20–60 min total; the first speaker signs up for at least 20 min and may lower it later once others join; identifiers are unique.',
     lineup: 'Line-up',
     audienceHeading: 'Popcorn Crowds',
-    autoTag: 'auto-translation',
+    autoTag: 'AI-powered translation',
     audienceMode:
       'Audience signup: 0 minutes, opens once total speaking time exceeds 20 minutes; food choice only — it decides how much we order.',
     audienceNote:
@@ -101,7 +101,7 @@ export const salonUi = {
       '每人至少 10 分钟；全场 20–60 分钟；第一位讲者至少登记 20 分钟，之后有人加入可凭 identifier 下调自己的时间；identifier 全场唯一。',
     lineup: '本期阵容',
     audienceHeading: '吃瓜群众',
-    autoTag: '自动翻译',
+    autoTag: 'AI自动翻译',
     audienceMode: '听众登记：0 分钟，演讲总时长超过 20 分钟后开放；只填吃什么——它决定我们订多少。',
     audienceNote:
       '吃瓜群众席（0 分钟）：演讲总时长超过 20 分钟后开放登记。你填的"我希望吃什么"决定我们订多少——建议在演讲者提出的选项里面选择。',

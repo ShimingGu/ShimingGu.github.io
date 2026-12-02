@@ -20,7 +20,7 @@ export const salonUi = {
     total: 'Total',
     minUnit: 'min',
     rules:
-      'At least 10 min per speaker; 20–60 min total; the first speaker signs up for at least 20 min and may lower it later once others join; identifiers are unique.',
+      'At least 10 min per speaker; 20–60 min total; the first speaker signs up for at least 20 min and may lower it later once others join; identifiers are unique. You might need VPNs to fill-in and read the line-ups (the consequence of using a free cloudflare server 🤦).',
     lineup: 'Line-up',
     tallyTitle: 'What about second breakfast?',
     tallyMains: 'Mains only; drinks and desserts do not rank.',
@@ -100,7 +100,7 @@ export const salonUi = {
     total: '合计',
     minUnit: '分钟',
     rules:
-      '每人至少 10 分钟；全场 20–60 分钟；第一位讲者至少登记 20 分钟，之后有人加入可凭 identifier 下调自己的时间；identifier 全场唯一。',
+      '每人至少 10 分钟；全场 20–60 分钟；第一位讲者至少登记 20 分钟，之后有人加入可凭 identifier 下调自己的时间；identifier 全场唯一。填表看表可能需要科学上网（抱歉，贪小便宜了🤦 ）。',
     lineup: '本期阵容',
     tallyTitle: '是啊，吃什么',
     tallyMains: '只统计正餐；饮料、甜点不参与排行。',

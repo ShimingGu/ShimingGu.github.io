@@ -81,8 +81,7 @@ npm run preview
   并 `npx wrangler deploy`（**先部署 Worker，再推前端**，否则新站点一上线就被 CORS 挡住）。
 - 规则校验复用 `src/lib/salon.ts`（依赖 `src/data/salon.ts` 的 `SALON_RULES`）；
   `src/data/salon.ts` 的 `API_BASE` 同时给访客地球用。
-- 报名 POST/PUT 即上看板，identifier 只存 SHA-256 哈希；`PUT /admin/:month`（header `X-Admin-Key`）
-  可改/删任意登记，密钥是 Worker secret（`wrangler secret put ADMIN_KEY`），不入仓库。
+- 报名 POST/PUT 即上看板，identifier 只存 SHA-256 哈希。
 - **即时翻译**：Workers AI 主模型 `@cf/qwen/qwen3.8-27b`（关思考），
   唯一备用 `@cf/google/gemma-4-26b-a4b-it`；deepseek-v4.1-flash 等付费计划模型 Free plan 不可用。
 - **网络注意**：workers.dev 在大陆直连被 SNI 阻断；Chrome/Edge 等支持 ECH 的浏览器可直连，

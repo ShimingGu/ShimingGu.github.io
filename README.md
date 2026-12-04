@@ -69,50 +69,27 @@ npm run preview
 
 ## 学术沙龙（李所天文·疯狂星期五 / T. D. Lee Astronomical Jamboree）
 
-入口在小工具页底部的卡片（不在主导航），独立页面、独立暖纸配色：`/zh/salon/`、`/en/salon/`。
+**前端已迁到独立站点** <https://tdli-activities.github.io/monthly-friday-salon/>
+（GitHub 组织 `tdli-activities`，仓库 `monthly-friday-salon`，二级路径部署）。
+本仓库只留两件事：小工具页底部的入口卡片，以及旧址 `/zh/salon/*`、`/en/salon/*` 的跳转页
+（月份范围来自 `src/data/salon.ts` 的 `SALON_YEARS`，加年份改它）。
+规则、订餐风向、皮肤与日常维护见那个仓库的 README。
 
-- **日历**：每月第三个星期五；年份范围改 `src/data/salon.ts` 的 `SALON_YEARS`。
-- **即时报名**：直播数据在 Cloudflare Worker + KV（`workers/salon-api/`，
-  线上 `https://salon-api.shiminggu.workers.dev`）。报名 POST 即上看板，
-  规则校验在服务端（复用 `src/lib/salon.ts`），identifier 只以 SHA-256 哈希存储。
-- **规则**：讲者每人 ≥10 分钟；全场 20–60 分钟；第一位讲者 ≥20 分钟，
-  之后有人加入可下调自己的时间；identifier 全场唯一（大小写不敏感）。
-  **吃瓜群众席（Popcorn Crowds）**：0 分钟对所有人开放，但仅当演讲总时长 > 20 分钟时可登记；
-  不填讲题、只填吃什么（决定订餐量，建议选演讲者提出的选项）。
-  显示时"本期阵容/Line-up"直接领演讲者，吃瓜群众单独成组；
-  管理员作弊码 `JiovanniPietroG` 豁免分钟下限与门控，且 0 分钟仍保留讲者身份与讲题（不丢信息）。
-- **订餐风向（试验模块）**：`GET /salon/:month/tally`。Qwen3.8 先把 food 拆项
-  （咖啡汉堡→咖啡+汉堡）并分类正餐/非正餐；speaker 基数 50、audience 5，
-  单项票 = clamp(基数/n, 基数/5, 基数/2)，不回填——项多总和可超基数、项少可欠；
-  同义/跨语言聚类后**只排正餐**，列 top2（除 JiovanniPietroG 外人数 <10）/ top3（>=10），
-  不显示分数；榜名按浏览语言自动翻译并打 AI 标记；结果缓存于 KV（`tally:month`），
-  登记写入打脏标记、更新后首次查看才重算，平时打开只读缓存；
-  横排左中/左中右列、窄屏堆叠，位于吃瓜群众组与报名表之间。标题"是啊，吃什么 / What about second breakfast?"。效果不好可整块拿掉。
-- **双语来源标注**：talk/food 各有中英两个输入框；两栏都人工填写则不自动翻译；
-  只填一侧时另一侧 AI 翻译并标 `auto-translation`/自动翻译（存储 talkBy/foodBy provenance）。
-- **即时翻译**：Worker 调 Workers AI（主 `@cf/qwen/qwen3.8-27b` 关思考，
-  唯一备用 `@cf/google/gemma-4-26b-a4b-it`，qwen 掉线时启用），免费额度内；
-  双败留空槽不挡报名。注意：deepseek-v4.1-flash 等属付费计划模型，Free plan 不可用；目录弃用变动快。
-- **离线回退**：Worker 不可达时页面降级为仓库快照 + 导出报名文本流程
-  （`src/data/salon.ts` 的 `salon` 即离线快照）。
-- **网络注意**：workers.dev 在大陆直连被 SNI 阻断；Chrome/Edge 等支持 ECH 的浏览器
-  可直连，不支持的浏览器自动走离线回退。观众默认有国际线（组织者前提）。
-- **管理修正**：`PUT /admin/:month`（header `X-Admin-Key`）可改/删任意登记；
-  密钥存 Worker secret（`wrangler secret put ADMIN_KEY`，在 `workers/salon-api/` 下运行），
-  不入仓库；需要时经 wrangler 重置。
-- **双语**：登记时选一种语言填写 talk/food，另一种由 Worker 即时翻译；显示时自动回退。
-  实际语言按文本内容自动判定（CJK/拉丁字母计数），"中文模式填英文"不会再把翻译方向搞反；
-  语言按钮选错也没关系。
-- 填 `organizerEmail` 后离线回退表单出现"邮件发给组织者"按钮。
-- **Metro 主题（隐藏）**：暖纸为默认皮；Win8 磁贴风保留在
-  `src/styles/salon-metro.css`，无界面入口，仅 `?metro=1` 可激活（暗门）。
-  方块分段按钮与语言组右移为两皮共用。
-- 部署 Worker：`cd workers/salon-api && npx wrangler deploy`（需 `wrangler login`）。
-- **本地预览直播**：开发环境前端指向 `http://localhost:8787`，需先起隧道：
-  `cd workers/salon-api && npx wrangler dev --remote --port 8787`（后台常驻；
-  停止用 `pkill -f "wrangler dev --remote"`）。隧道走 api.cloudflare.com，
-  不受 workers.dev 的 SNI 阻断影响，任何本地浏览器都能体验完整直播+翻译。
-  首次翻译有模型冷启动（约 10 秒），按钮会显示"提交中…"。
+后端仍在本仓库 `workers/salon-api/`，线上 `https://salon-api.shiminggu.workers.dev`：
+
+- **跨域白名单**：`workers/salon-api/wrangler.toml` 的 `ALLOWED_ORIGINS`；前端换域名要同步加上
+  并 `npx wrangler deploy`（**先部署 Worker，再推前端**，否则新站点一上线就被 CORS 挡住）。
+- 规则校验复用 `src/lib/salon.ts`（依赖 `src/data/salon.ts` 的 `SALON_RULES`）；
+  `src/data/salon.ts` 的 `API_BASE` 同时给访客地球用。
+- 报名 POST/PUT 即上看板，identifier 只存 SHA-256 哈希；`PUT /admin/:month`（header `X-Admin-Key`）
+  可改/删任意登记，密钥是 Worker secret（`wrangler secret put ADMIN_KEY`），不入仓库。
+- **即时翻译**：Workers AI 主模型 `@cf/qwen/qwen3.8-27b`（关思考），
+  唯一备用 `@cf/google/gemma-4-26b-a4b-it`；deepseek-v4.1-flash 等付费计划模型 Free plan 不可用。
+- **网络注意**：workers.dev 在大陆直连被 SNI 阻断；Chrome/Edge 等支持 ECH 的浏览器可直连，
+  其余自动走沙龙站点的离线回退。
+- **本地预览直播**：`cd workers/salon-api && npx wrangler dev --remote --port 8787`
+  （走 api.cloudflare.com，不受 SNI 阻断影响）；停止用 `pkill -f "wrangler dev --remote"`。
+  首次翻译有模型冷启动（约 10 秒）。
 
 ## 目录结构
 

@@ -10,5 +10,5 @@ id = "4509ba323ff34382afc8cb1f432c0cec"
 binding = "AI"
 
 [vars]
-ALLOWED_ORIGINS = "http://localhost:4321,http://127.0.0.1:4321,https://shiminggu.github.io"
+ALLOWED_ORIGINS = "http://localhost:4321,http://127.0.0.1:4321,https://shiminggu.github.io,https://tdli-activities.github.io"
 TRANSLATE_MODEL = "@cf/qwen/qwen3.8-27b"

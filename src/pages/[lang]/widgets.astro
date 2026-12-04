@@ -3,7 +3,6 @@ import Base from '../../layouts/Base.astro';
 import CosmoCalc from '../../components/widgets/CosmoCalc.astro';
 import GroupPicker from '../../components/widgets/GroupPicker.astro';
 import VisitorMap from '../../components/widgets/VisitorMap.astro';
-import { getRelativeLocaleUrl } from 'astro:i18n';
 import { profile } from '../../data/profile';
 import { widgets } from '../../data/widgets';
 import { useTranslations } from '../../i18n/utils';
@@ -45,7 +44,11 @@ const registry = {
       })
     }
 
-    <a class="card-link" href={getRelativeLocaleUrl(lang, 'salon')} style="display: block; margin-bottom: 1.25rem;">
+    <a
+      class="card-link"
+      href={`https://tdli-activities.github.io/monthly-friday-salon/${lang}/`}
+      style="display: block; margin-bottom: 1.25rem;"
+    >
       <article class="card card-salon">
         <h3>{t('widgets.salon')}</h3>
         <p>{t('widgets.salonDesc')}</p>

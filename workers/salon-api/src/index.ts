@@ -197,7 +197,7 @@ async function translate(
 type FoodItem = [string, number]; // [中文项名, 1=正餐 0=非正餐]
 
 const ITEMIZE_SYS =
-  'You normalize group-lunch food requests into discrete menu items. Input: JSON array of strings (Chinese or English). Output ONLY a JSON array of the same length and order, one entry per input: each entry is an array of [name, main] pairs, where name is a short canonical CHINESE menu item name and main is 1 for staple/main dishes (正餐), 0 for drinks, desserts and snacks. Split compounds that have no separator (咖啡汉堡 -> 咖啡 and 汉堡). Use conventional Chinese names for chains (Saizeriya=萨莉亚, Pizza Hut=必胜客, Domino\'s=达美乐). Keep every input position; no explanations.';
+  'You normalize group-lunch food requests into discrete menu items. Input: JSON array of strings (Chinese or English). Output ONLY a JSON array of the same length and order, one entry per input: each entry is an array of [name, main] pairs, where name is a short canonical CHINESE menu item name and main is 1 for staple/main dishes (正餐), 0 for drinks, desserts and snacks. Split compounds that have no separator (咖啡汉堡 -> 咖啡 and 汉堡). If a fragment is not a food request at all (e.g. 我都可以, anything is fine, emoticons, stray punctuation), return an empty array for that position. Use conventional Chinese names for chains (Saizeriya=萨莉亚, Pizza Hut=必胜客, Domino\'s=达美乐). Keep every input position; no explanations.';
 
 const CLUSTER_SYS =
   'You group menu options for a group lunch vote. Input: JSON array of Chinese item names. Output ONLY a JSON array of clusters, each cluster an array of input INDICES (0-based) that refer to the same dish or restaurant. Every index must appear exactly once. Put the most canonical name first in each cluster. Do not merge distinct dishes. No explanations.';
@@ -230,13 +230,11 @@ async function foodItems(env: Env, raw: string[]): Promise<Record<string, FoodIt
   if (!Array.isArray(parsed)) return cache;
   let changed = false;
   missing.forEach((r, k) => {
-    const items = (Array.isArray(parsed[k]) ? parsed[k] : []).filter(
-      (p) => Array.isArray(p) && typeof p[0] === 'string' && p[0],
-    );
-    if (items.length) {
-      cache[r] = items;
-      changed = true;
-    }
+    const v = parsed[k];
+    if (!Array.isArray(v)) return;
+    // 空数组也缓存：明确表示"这段不是食物"，免得每次重问
+    cache[r] = v.filter((p) => Array.isArray(p) && typeof p[0] === 'string' && p[0]);
+    changed = true;
   });
   if (changed) await env.SALON_KV.put('foodItems', JSON.stringify(cache));
   return cache;
@@ -254,7 +252,7 @@ async function computeTally(env: Env, month: string) {
     (e.food.zh || e.food.en || '')
       .split(splitRe)
       .map((s) => s.trim())
-      .filter(Boolean),
+      .filter((s) => /\p{L}/u.test(s)),
   );
   const cache = await foodItems(env, [...new Set(perRaw.flat())]);
   const itemsOf = (r: string): FoodItem[] => cache[r] ?? [[r, 1]];

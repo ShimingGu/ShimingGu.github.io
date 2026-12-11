@@ -78,8 +78,8 @@ export const topics: Topic[] = [
   {
     id: 'fm',
     title: {
-      en: 'Foundation models',
-      zh: '基础模型',
+      en: 'Machine Learning and Foundation Models',
+      zh: '机器学习与基础模型',
     },
     summary: {
       en: 'The recipe behind large language models — pretrain on enormous data, then adapt with a little targeted training — is arriving in astronomy. Through targeted training, general-purpose foundation models can learn to read survey catalogues and images starting from physical intuition, and reason toward astronomical applications.',

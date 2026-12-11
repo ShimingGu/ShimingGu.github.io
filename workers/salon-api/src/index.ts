@@ -127,9 +127,13 @@ async function translateOnce(
   const toName = to === 'zh' ? 'Chinese' : 'English';
   const domain =
     kind === 'talk'
-      ? ' The text is the title of an astronomy seminar talk: use standard astrophysics terminology, keep it concise and title-like, and do not add explanations. If the source is classical Chinese poetry, render its meaning in fluent English, keeping place and person names in standard pinyin or conventional English.'
+      ? to === 'en'
+        ? ' The text is the title of an astronomy seminar talk: use standard astrophysics terminology, keep it concise and title-like, and do not add explanations. If the source is classical Chinese poetry, render its meaning in fluent English, keeping place and person names in standard pinyin or conventional English.'
+        : ' The text is the title of an astronomy seminar talk: use standard Chinese astrophysics terminology, keep it concise and title-like, and do not add explanations. Keep established acronyms such as EMRI or rpTDE unchanged.'
       : kind === 'food'
-        ? ' The text is a food or dish request for a group lunch order: render dish and restaurant names as natural English menu items, keep them short and recognizable, and use official English brand names for chain restaurants (e.g. 萨莉亚 = Saizeriya, 必胜客 = Pizza Hut, 达美乐 = Domino\'s).'
+        ? to === 'en'
+          ? ' The text is a food or dish request for a group lunch order: render dish and restaurant names as natural English menu items, keep them short and recognizable, and use official English brand names for chain restaurants (e.g. 萨莉亚 = Saizeriya, 必胜客 = Pizza Hut, 达美乐 = Domino\'s).'
+          : ' The text is a food or dish request for a group lunch order: render dish and restaurant names as natural Chinese menu items, keep them short and recognizable, and use conventional Chinese names for chain restaurants (e.g. Saizeriya = 萨莉亚, Pizza Hut = 必胜客, Domino\'s = 达美乐).'
         : '';
   const messages = [
     {
